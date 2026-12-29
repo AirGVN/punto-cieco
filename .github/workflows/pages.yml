@@ -37,6 +37,6 @@ jobs:
         run: |
           mkdir _site
           cp -r index.html style.css config.js embed.js sw.js manifest.webmanifest src fonts icons docs _site/
-      - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
       - id: d
         uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
