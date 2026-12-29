@@ -1,0 +1,53 @@
+name: Classifica
+on:
+  issues:
+    types: [opened]
+  workflow_dispatch:   # prova generale: crea il ramo della classifica senza toccare i punteggi
+permissions:
+  contents: write
+  issues: write
+concurrency:
+  group: classifica
+  cancel-in-progress: false
+jobs:
+  verifica:
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.event.issue.title, 'Punteggio')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      NUM: ${{ github.event.issue.number }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: gioco }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Apri il ramo della classifica
+        run: |
+          git config --global user.name "classifica"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --exit-code --heads "https://x-access-token:$GH_TOKEN@github.com/$GH_REPO.git" classifica; then
+            git clone --quiet --depth 1 -b classifica "https://x-access-token:$GH_TOKEN@github.com/$GH_REPO.git" dati
+          else
+            git init -q -b classifica dati
+            git -C dati remote add origin "https://x-access-token:$GH_TOKEN@github.com/$GH_REPO.git"
+          fi
+      - name: Rigioca la soluzione
+        env:
+          ISSUE_BODY: ${{ github.event.issue.body }}
+          ISSUE_USER: ${{ github.event.issue.user.login }}
+          ISSUE_AT: ${{ github.event.issue.created_at }}
+        run: node gioco/tools/score.js dati
+      - name: Pubblica
+        run: |
+          cd dati
+          [ -f LEGGIMI.md ] || echo 'Classifiche scritte dalla verifica automatica. Non modificare a mano.' > LEGGIMI.md
+          git add -A
+          if ! git diff --cached --quiet; then git commit -qm "Classifica: issue $NUM"; git push -q origin classifica; fi
+      - name: Rispondi
+        if: always() && github.event_name == 'issues'
+        run: |
+          [ -f risposta.md ] || echo "La verifica si è interrotta: riprova più tardi." > risposta.md
+          gh issue comment "$NUM" --body-file risposta.md
+          gh issue close "$NUM"

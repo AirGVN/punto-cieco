@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Punto cieco</title>
+<meta name="claude:search" content="Gioco di strategia e infiltrazione in italiano: si montano telecamere, sensori e contatti sul plastico 3D di un edificio, poi di notte una ladra che calcola il percorso perfetto prova a entrare. Edificio del giorno uguale per tutti, turno infinito, dodici incarichi, otto infiltrazioni dal vivo, editor di piante, classifica verificata e un gatto. Stile minimale bianco e giallo, di notte verde petrolio.">
+<meta name="description" content="Monta le telecamere. Poi una ladra che calcola il percorso perfetto cerca l’unico buco che hai lasciato.">
+<meta property="og:title" content="Punto cieco"><meta property="og:description" content="Monta le telecamere. Poi una ladra che calcola il percorso perfetto cerca l’unico buco che hai lasciato.">
+<meta property="og:image" content="https://airgvn.github.io/punto-cieco/docs/copertina.png"><meta name="theme-color" content="#ffce1f">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23ffce1f'/%3E%3Cpath d='M7 11h13v9H7zM20 14l6-3v9l-6-3z' fill='%2317191a'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="home">
+<section id="hero"><canvas id="hcv" aria-hidden="true"></canvas>
+<header><h1>Punto cieco</h1><p>Monta l’impianto di sorveglianza. Poi cala la notte, e una ladra che calcola il percorso perfetto cerca l’unico buco che hai lasciato.</p></header>
+<div class="cta"><button class="btn k" id="day">Gioca l’edificio di oggi</button><button class="btn" id="endless">Turno infinito</button><button class="btn ghost" id="snd" aria-pressed="true">Suono acceso</button></div></section>
+
+<section class="wrap split" id="gare"><div><h2>Edificio del giorno</h2><p>Un codice, un edificio, identico per chiunque giochi nel mondo. Cambia a mezzanotte, ora italiana.</p><p class="code" id="dcode"></p><p id="dstat"></p><div class="row"><button class="btn" id="yday">Giorno prima</button><label>Data <input id="date" type="date" min="2026-12-29"></label><button class="btn" id="godate">Apri</button></div>
+<h2 class="next">Turno infinito</h2><p>Edifici sempre nuovi e budget sempre più stretto. Tre notti storte e il turno finisce. La sequenza è la stessa per tutti per una settimana.</p><p id="estat"></p><div class="row"><button class="btn k" id="eweek">Turno della settimana</button><button class="btn" id="efree">Turno libero</button></div></div>
+<div id="rank"><div class="tabs" role="tablist"><button role="tab" id="t0" aria-selected="true">Classifica di oggi</button><button role="tab" id="t1" aria-selected="false">Turno infinito</button></div><ol id="lb"></ol><p class="fine">Ogni punteggio è ricalcolato da zero prima di entrare in classifica. A parità di risultato vale chi è arrivato prima.</p></div></section>
+
+<section class="wrap"><h2>Difendi</h2><p>Dodici incarichi, budget limitato, furgone mezzo vuoto.</p><div class="grid" id="blue"></div></section>
+<section class="dark"><div class="wrap"><h2>Infiltrati</h2><p>Dall’altra parte dell’obiettivo: muoviti dal vivo tra i coni di luce, prendi il bottino, torna fuori. Lei ha già fatto lo stesso percorso alla perfezione.</p><div class="grid" id="redl"></div></div></section>
+<section class="yellow"><div class="wrap split"><div><h2>Cantiere</h2><p>Disegna una pianta tua. Il progettista automatico la risolve, fissa il budget e ti dà un codice da mandare a chi vuoi.</p></div><div class="row end"><button class="btn k" id="edit">Apri il cantiere</button></div></div></section>
+<section class="wrap"><h2>Manuale dell’installatore</h2><div class="man" id="man"></div>
+<ul class="rules"><li><b>Riconoscere, non solo vedere.</b> Ogni passo in un cono aggiunge identificazione, di più da vicino. A 100% scatta l’allarme.</li><li><b>La ladra è ottimale.</b> Considera ogni percorso, ogni attesa e ogni fase delle rotanti, andata e ritorno. Se passa, il buco c’era.</li><li><b>Porte, scaffali e rack</b> bloccano la vista. Vetri, tavoli e divani no.</li><li><b>Zona tratteggiata.</b> Attorno al bottino il cliente non vuole fori nei muri. Si sorveglia da fuori.</li><li><b>Tronchese.</b> In alcuni incarichi la ladra acceca il dispositivo che le dà più fastidio. Serve ridondanza.</li><li><b>Tastiera.</b> 1–5 dispositivo, frecce e Invio per piazzare, Q ed E per ruotare, Canc per togliere, Ctrl+Z annulla, N fa calare la notte.</li></ul></section>
+</main>
+
+<section id="game" hidden aria-label="Partita">
+<div id="stage"><canvas id="cv" tabindex="0" aria-label="Pianta dell’edificio"></canvas><div id="flash"></div></div>
+<header id="bar"><button class="ic" id="back" aria-label="Esci"></button><div id="ttl"></div><div id="meter" hidden><div class="mt"><span>Identificazione</span><b id="mv">0%</b></div><div class="mb"><i id="mb"></i></div></div><div id="cash"></div><button class="ic" id="snd2" aria-label="Suono"></button></header>
+<aside id="side" aria-live="polite"></aside>
+<div id="say" role="status" hidden></div>
+<footer id="tray"></footer>
+<div id="load" hidden><div><b>Sto progettando l’edificio</b><div class="mb"><i id="lb0"></i></div></div></div>
+</section>
+<dialog id="dlg"></dialog>
+<script src="config.js"></script>
+<script src="src/engine.js"></script>
+<script src="src/rules.js"></script>
+<script src="src/content.js"></script>
+<script src="src/render2d.js"></script>
+<script src="src/render3d.js"></script>
+<script src="src/audio.js"></script>
+<script src="src/scores.js"></script>
+<script src="src/game.js"></script>
+</body>
+</html>

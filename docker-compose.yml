@@ -1,0 +1,8 @@
+services:
+  punto-cieco:
+    build: { context: ., dockerfile: server/Dockerfile }
+    ports: ["8080:8080"]
+    volumes: ["classifica:/data"]
+    restart: unless-stopped
+volumes:
+  classifica:
