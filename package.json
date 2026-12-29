@@ -1,0 +1,14 @@
+{
+  "name": "punto-cieco",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Gioco di strategia: monta i sensori, poi una ladra che calcola il percorso perfetto prova a entrare.",
+  "scripts": {
+    "test": "node --test tools/*.test.js",
+    "start": "node server/server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

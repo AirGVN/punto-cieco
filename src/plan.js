@@ -1,0 +1,362 @@
+/* Il progetto: si montano i dispositivi, si guarda che cosa coprono, si aspetta la notte. */
+import * as PC from './engine.js';
+import { save, persist } from './store.js';
+import { $, esc, euro, icon, icons, kindIcon, plural, say, sfx, sheet, calm } from './ui.js';
+import { CAT_PACE, board, dark, feedFrame, feedRect, meter, panel, setScene, snapStep, title, walkCat } from './core.js';
+import * as audio from './audio.js';
+import { Night } from './night.js';
+
+const { KIND, P } = PC,
+  KS = Object.keys(KIND);
+const aims = new Map();
+/* orientamento iniziale: quello che copre più pavimento */
+function bestAim(L, k, c) {
+  if (!PC.turns(k)) return 0;
+  const key = L.key + k + c;
+  if (aims.has(key)) return aims.get(key);
+  let best = 0,
+    score = -1;
+  for (let a = 0; a < 360; a += k === 'beam' ? 90 : 15) {
+    const n =
+      k === 'beam'
+        ? PC.trips(L.m, { k, c, a }).length
+        : PC.field(L.m, { k: k === 'ptz' ? 'fix' : k, c, a }, 1).reduce((s, v) => s + (v > 0), 0);
+    if (n > score) {
+      score = n;
+      best = a;
+    }
+  }
+  aims.set(key, best);
+  return best;
+}
+
+export class Plan {
+  constructor(L, devs, from) {
+    this.L = L;
+    const saved = save.plans[L.key];
+    this.devs =
+      devs ||
+      (Array.isArray(saved)
+        ? saved.map(([k, c, a]) => ({ k, c, a })).filter(d => KIND[d.k] && L.stock[d.k] && PC.mountable(L.m, d.k, d.c))
+        : []);
+    this.sel = this.hot = this.cursor = -1;
+    this.undoList = [];
+    this.night = from ? 1 : 0;
+    this.catT = from ? from.catT : 0;
+    this.trail = from ? from.trail : null;
+    this.hints = L.hintsUsed || 0;
+    this.kind = KS.find(k => this.left(k) > 0) || null;
+  }
+  left(k) {
+    return (this.L.stock[k] || 0) - this.devs.filter(d => d.k === k).length;
+  }
+  get spent() {
+    return PC.costOf(this.devs);
+  }
+  enter() {
+    dark(false);
+    audio.setMode('day');
+    meter(null);
+    say('');
+    title(this.L.title, this.L.sub);
+    this.brief();
+    this.tray();
+    this.changed();
+  }
+  leave() {
+    feedRect(-1);
+    $('kinfo').hidden = true;
+  }
+
+  brief() {
+    const L = this.L,
+      run = L.run,
+      best = L.kind === 'blue' ? save.blue[L.id] : L.kind === 'day' ? save.days[L.day] : null,
+      li = [];
+    if (L.lesson) li.push('Trascina su uno spazio vuoto per girare attorno al plastico, rotella o pizzico per avvicinarti.');
+    else {
+      if (run) li.push(`Budget ${euro(L.budget)}. Quello che risparmi diventa punti.`);
+      else if (L.live) li.push(`Il cliente si ferma a ${euro(L.budget)}. Il progettista automatico ci riesce con ${euro(L.par)}.`);
+      else li.push(`Tre tacche con ${euro(L.par)} o meno, due con ${euro(L.silver)}. Il cliente si ferma a ${euro(L.budget)}.`);
+      if (L.cut) li.push('<b>Tronchese:</b> può accecare un dispositivo a sua scelta.');
+      if (L.loop.length) li.push('<b>Gatto:</b> le zampe segnano la ronda. Niente movimento e tappeti lì sopra.');
+      if (L.m.loots.length > 1) li.push('<b>Più bottini:</b> gliene basta uno.');
+      if (best) li.push(`Il tuo record: ${euro(best.cost)}.`);
+    }
+    panel(
+      `${L.lesson ? `<p class="who">Lezione ${L.lesson.n} di 7</p>` : ''}<h3>${esc(L.title)}</h3>
+      ${L.lesson ? '' : `<p class="who">${run ? `${run.points} punti, ${plural(run.lives, 'notte rimasta', 'notti rimaste')}` : esc(L.client) + (L.loot ? '. Bottino: ' + esc(L.loot) : '')}</p>`}
+      <p>${esc(L.brief)}</p><button id="more">Dettagli</button><div class="rest"><ul>${li.map(t => `<li>${t}</li>`).join('')}</ul></div>`,
+      'brief'
+    );
+  }
+  tray() {
+    const btn = (id, ic, t) => `<button class="ic" id="${id}" aria-label="${t}" title="${t}">${icon(ic)}</button>`;
+    $('tray').innerHTML = `<div id="kinds">${KS.filter(k => this.L.stock[k])
+      .map(
+        k => `<button class="kd" data-kind="${k}">${kindIcon(k)}<em></em><b>${KIND[k].name}</b><span>${euro(KIND[k].cost)}</span></button>`
+      )
+      .join(
+        ''
+      )}</div><div id="acts">${btn('rl', 'left', 'Ruota a sinistra (Q)')}${btn('rr', 'right', 'Ruota a destra (E)')}${btn('del', 'bin', 'Togli (Canc)')}${btn('un', 'undo', 'Annulla (Ctrl Z)')}${this.L.sol && !this.L.noHints ? btn('hn', 'bulb', 'Indizio') : ''}<button class="btn y" id="ngt">Fai notte</button></div>`;
+    icons($('tray'));
+    for (const b of $('tray').querySelectorAll('[data-kind]')) {
+      const k = b.dataset.kind;
+      b.onclick = () => {
+        this.kind = this.kind === k ? null : k;
+        this.sel = -1;
+        sfx('click');
+        this.refresh();
+        this.info(this.kind, 3200);
+      };
+      b.onpointerenter = e => e.pointerType === 'mouse' && this.info(k);
+      b.onpointerleave = e => e.pointerType === 'mouse' && this.info(null);
+    }
+    $('rl').onclick = () => this.turn(-1);
+    $('rr').onclick = () => this.turn(1);
+    $('del').onclick = () => this.remove();
+    $('un').onclick = () => this.undo();
+    if ($('hn')) $('hn').onclick = () => this.hint();
+    $('ngt').onclick = () => this.sleep();
+  }
+  info(k, ms) {
+    const e = $('kinfo');
+    clearTimeout(this.infoT);
+    e.hidden = !k;
+    if (!k) return;
+    e.innerHTML = sheet(k);
+    if (ms) this.infoT = setTimeout(() => (e.hidden = true), ms);
+  }
+
+  changed() {
+    this.cov = board.coverage(this.devs);
+    save.plans[this.L.key] = this.devs.map(d => [d.k, d.c, d.a]);
+    persist();
+    this.refresh();
+  }
+  refresh() {
+    if (this.kind && this.left(this.kind) <= 0) this.kind = null;
+    const L = this.L,
+      d = this.devs[this.sel],
+      turn = d && PC.turns(d.k);
+    $('cash').innerHTML = L.lesson ? '' : `${euro(this.spent)}<small>su ${euro(L.budget)}</small>`;
+    for (const b of $('tray').querySelectorAll('[data-kind]')) {
+      const k = b.dataset.kind,
+        n = this.left(k);
+      b.disabled = n <= 0;
+      b.setAttribute('aria-pressed', this.kind === k);
+      b.querySelector('em').textContent = n;
+      b.setAttribute('aria-label', `${KIND[k].name}, ${KIND[k].cost} euro, ne restano ${n}`);
+    }
+    $('rl').disabled = $('rr').disabled = !turn;
+    $('del').disabled = !d;
+    $('un').disabled = !this.undoList.length;
+    $('ngt').disabled = !this.devs.length;
+    this.aim();
+  }
+  snap() {
+    this.undoList.push(JSON.stringify(this.devs));
+    if (this.undoList.length > 80) this.undoList.shift();
+  }
+  undo() {
+    if (!this.undoList.length) return;
+    this.devs = JSON.parse(this.undoList.pop());
+    this.sel = -1;
+    sfx('remove');
+    this.changed();
+  }
+  turn(s) {
+    const d = this.devs[this.sel];
+    if (!d || !PC.turns(d.k)) return;
+    this.snap();
+    d.a = (d.a + s * (d.k === 'beam' ? 90 : 15) + 360) % 360;
+    sfx('turn');
+    this.changed();
+  }
+  remove() {
+    if (this.sel < 0) return;
+    this.snap();
+    this.devs.splice(this.sel, 1);
+    this.sel = -1;
+    sfx('remove');
+    this.changed();
+  }
+  aim() {
+    const c = this.cursor >= 0 ? this.cursor : this.hot,
+      k = this.kind;
+    this.ghost = k && c >= 0 && !this.devs.some(d => d.c === c) && PC.mountable(this.L.m, k, c) ? { k, c, a: bestAim(this.L, k, c) } : null;
+  }
+  hint() {
+    const L = this.L,
+      todo = L.sol
+        .map(([k, c, a]) => ({ k, c, a }))
+        .filter(q => !this.devs.some(d => d.k === q.k && d.c === q.c && Math.abs(((d.a - q.a + 540) % 360) - 180) < 20));
+    if (!todo.length) return say('Hai già montato tutto quello che monterebbe il progettista.');
+    this.mark = todo[this.hints % todo.length];
+    L.hintsUsed = ++this.hints;
+    say(
+      `Il progettista metterebbe qui un dispositivo: ${KIND[this.mark.k].name.toLowerCase()}.${L.lesson ? '' : ' Con un indizio il massimo è due tacche.'}`,
+      4200
+    );
+  }
+
+  put(c) {
+    const L = this.L,
+      i = this.devs.findIndex(d => d.c === c);
+    if (i >= 0) {
+      this.sel = i;
+      sfx('click');
+      this.refresh();
+      return true;
+    }
+    const k = this.kind;
+    if (!k || !PC.mountable(L.m, k, c)) return false;
+    if (!L.lesson && this.spent + KIND[k].cost > L.budget) {
+      sfx('no');
+      say(`Con questo superi il budget di ${euro(L.budget)}.`);
+      return false;
+    }
+    this.snap();
+    const d = { k, c, a: bestAim(L, k, c) };
+    this.devs.push(d);
+    this.sel = this.devs.length - 1;
+    this.mark = null;
+    this.fresh = true;
+    board.born = { d, t: performance.now() / 1000 };
+    sfx('place');
+    if (PC.falseAlarm(L.m, d, L.loop)) {
+      sfx('meow');
+      say('Di qui passa il gatto: sarà falso allarme.', 3600);
+    }
+    this.changed();
+    return true;
+  }
+  /* puntatore */
+  press(c) {
+    this.cursor = -1;
+    this.fresh = false;
+    if (c < 0 || !this.put(c)) return false;
+    this.held = this.sel;
+    this.turned = false;
+    return true;
+  }
+  move(c, p) {
+    const d = this.devs[this.held],
+      W = this.L.m.W;
+    if (!d || !PC.turns(d.k)) return;
+    const dx = p[0] - (d.c % W) - 0.5,
+      dy = p[1] - ((d.c / W) | 0) - 0.5;
+    if (Math.hypot(dx, dy) < 0.75) return;
+    const q = d.k === 'beam' ? 90 : 15,
+      a = (Math.round((Math.atan2(dy, dx) * 180) / Math.PI / q) * q + 360) % 360;
+    if (a === d.a) return;
+    if (!this.turned && !this.fresh) this.snap();
+    this.turned = true;
+    d.a = a;
+    sfx('turn');
+    this.changed();
+  }
+  cancel() {
+    // un secondo dito vuol dire che si voleva muovere la vista: il dispositivo appena posato torna nel furgone
+    if (this.fresh) {
+      this.undo();
+      this.fresh = false;
+    }
+  }
+  miss(c) {
+    const m = this.L.m,
+      k = this.kind;
+    if (this.sel >= 0) {
+      this.sel = -1;
+      return this.refresh();
+    }
+    if (c < 0 || m.solid[c]) return;
+    if (!k) return say('Scegli prima un dispositivo dal furgone.');
+    sfx('no');
+    say(
+      k === 'contact'
+        ? 'Il contatto va su una porta o su un ingresso.'
+        : m.ch[c] === '+' || m.ch[c] === 'E'
+          ? 'Sulle porte vanno solo i contatti.'
+          : m.ban[c]
+            ? 'Zona tratteggiata: qui il cliente non vuole fori nei muri.'
+            : k === 'mat'
+              ? 'Qui il tappeto non ci sta.'
+              : 'Serve un muro accanto per montarlo.'
+    );
+  }
+  hover(c) {
+    if (c === this.hot) return;
+    this.hot = c;
+    this.aim();
+    $('cv').style.cursor = this.ghost ? 'copy' : this.devs.some(d => d.c === c) ? 'pointer' : '';
+  }
+  key(k, e) {
+    if ((e.ctrlKey || e.metaKey) && k === 'z') return (this.undo(), true);
+    if (e.ctrlKey || e.metaKey || e.altKey) return false;
+    const kd = KS.find(q => KIND[q].key === k);
+    if (kd) {
+      if (this.left(kd) > 0) {
+        this.kind = kd;
+        this.sel = -1;
+        this.refresh();
+        this.info(kd, 2600);
+      }
+      return true;
+    }
+    if (k === 'q' || k === 'e') return (this.turn(k === 'q' ? -1 : 1), true);
+    if (k === 'Delete' || k === 'Backspace') return (this.remove(), true);
+    if (k === 'n') return (this.sleep(), true);
+    if (k === 'Escape' && (this.sel >= 0 || this.cursor >= 0)) {
+      this.sel = this.cursor = -1;
+      return (this.refresh(), true);
+    }
+    if (k.startsWith('Arrow')) {
+      const m = this.L.m,
+        [dx, dy] = snapStep((k === 'ArrowRight') - (k === 'ArrowLeft'), (k === 'ArrowDown') - (k === 'ArrowUp'));
+      if (this.cursor < 0) this.cursor = this.hot >= 0 ? this.hot : (m.H >> 1) * m.W + (m.W >> 1);
+      else
+        this.cursor =
+          Math.min(m.H - 1, Math.max(0, ((this.cursor / m.W) | 0) + dy)) * m.W + Math.min(m.W - 1, Math.max(0, (this.cursor % m.W) + dx));
+      return (this.aim(), true);
+    }
+    if (k === 'Enter' && this.cursor >= 0) {
+      if (!this.put(this.cursor)) this.miss(this.cursor);
+      return true;
+    }
+    return false;
+  }
+  sleep() {
+    if (this.devs.length) setScene(new Night(this.L, this.devs, { catT: this.catT, hints: this.hints }));
+  }
+
+  frame(dt, t) {
+    this.catT += dt * CAT_PACE;
+    this.night = calm() ? 0 : Math.max(0, this.night - dt / 0.9);
+    const L = this.L,
+      d = this.devs[this.sel],
+      st = {
+        t,
+        night: this.night,
+        devs: this.devs,
+        sel: this.sel,
+        nums: true,
+        plan: true,
+        loop: L.loop,
+        ghost: this.ghost,
+        hint: this.mark,
+        cov: this.cov,
+        cursor: this.cursor,
+        cat: walkCat(L, this.catT, this),
+        phase: calm() ? P / 4 : t * 1.6
+      };
+    if (this.trail && this.night < 0.5) {
+      st.trail = this.trail;
+      st.trailDash = true;
+    }
+    const cam = d && !PC.isTrip(d.k) && d.k !== 'pir' && this.night < 0.5 ? this.sel : -1;
+    st.feed = feedRect(cam, cam >= 0 ? `Dispositivo ${cam + 1}, anteprima` : '');
+    st.after = s => feedFrame(s);
+    return st;
+  }
+}
