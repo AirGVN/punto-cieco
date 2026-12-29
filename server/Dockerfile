@@ -1,8 +1,9 @@
 FROM node:22-alpine
 WORKDIR /app
-COPY index.html style.css config.js embed.js ./
+COPY index.html style.css config.js embed.js sw.js manifest.webmanifest package.json ./
 COPY src src
 COPY fonts fonts
+COPY icons icons
 COPY docs docs
 COPY server server
 RUN mkdir /data && chown node /data

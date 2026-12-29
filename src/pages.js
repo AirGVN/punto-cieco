@@ -19,7 +19,8 @@ const card = (href, id, name, sub, stars, night) =>
 
 /* miniature: un solo plastico fuori scena che posa per tutte, una alla volta */
 let studio;
-const posed = new Map();
+const posed = new Map(),
+  dev = ([k, c, a, o]) => ({ k, c, a, o });
 function thumbs(root) {
   const list = [...root.querySelectorAll('[data-map]')];
   const next = () => {
@@ -51,7 +52,11 @@ function thumbs(root) {
       t: 1,
       still: true,
       night: night ? 1 : 0,
-      devs: night ? red.find(l => l.id === id).devs.map(([k, c, a, o]) => ({ k, c, a, o })) : [],
+      devs: night
+        ? red.find(l => l.id === id).devs.map(dev)
+        : src.vero
+          ? (id === 'rotanti' ? src.sol.map(([, c, a]) => ['ptz', c, a]) : src.sol).map(dev)
+          : [],
       phase: 4,
       bare: true
     });
@@ -74,7 +79,7 @@ export const pages = {
     )
       .map(k => `<div>${kindIcon(k)}<h3>${KIND[k].name}, ${euro(KIND[k].cost)}</h3><p>${SHEET[k][0]} ${SHEET[k][1]}</p></div>`)
       .join('')}</div>
-      <h2>Regole</h2><dl class="rules"><div><dt>Identificazione</dt><dd>Ogni passo sotto un sensore la fa salire. A 100% scatta l’allarme.</dd></div><div><dt>La ladra è ottimale</dt><dd>Prova ogni percorso, ogni attesa e ogni fase delle rotanti, andata e ritorno. Se passa, il buco c’era.</dd></div><div><dt>Che cosa blocca la vista</dt><dd>Muri, porte, scaffali e rack. Vetri, tavoli e divani no.</dd></div><div><dt>Zona tratteggiata</dt><dd>Attorno al bottino il cliente non vuole fori nei muri. Solo i tappeti si possono posare lì.</dd></div><div><dt>Tronchese</dt><dd>In alcuni incarichi lei acceca il dispositivo più scomodo. Quello che resta deve bastare.</dd></div></dl>
+      <h2>Regole</h2><dl class="rules"><div><dt>Identificazione</dt><dd>Ogni passo sotto un sensore la fa salire. A 100% scatta l’allarme.</dd></div><div><dt>Lei non sbaglia strada</dt><dd>Prova ogni percorso, ogni attesa e ogni fase delle rotanti, andata e ritorno. Se passa, il buco c’era.</dd></div><div><dt>Che cosa blocca la vista</dt><dd>Muri, porte, scaffali e rack. Vetri, tavoli e divani no.</dd></div><div><dt>Zona tratteggiata</dt><dd>Attorno al bottino il cliente non vuole fori nei muri. Solo i tappeti si possono posare lì.</dd></div><div><dt>Tronchese</dt><dd>In alcuni incarichi lei acceca il dispositivo più scomodo. Quello che resta deve bastare.</dd></div></dl>
       <h2>Comandi</h2><div class="split"><dl class="keys"><dt>1 … 7</dt><dd>scegli il dispositivo</dd><dt>Frecce, Invio</dt><dd>muovi il cursore e monta</dd><dt>Q, E</dt><dd>ruota il dispositivo</dd><dt>Canc</dt><dd>togli</dd><dt>Ctrl Z</dt><dd>annulla</dd><dt>N</dt><dd>fai notte</dd></dl><dl class="keys"><dt>Trascina</dt><dd>gira attorno al plastico</dd><dt>Rotella, pizzico</dt><dd>avvicina e allontana</dd><dt>Maiusc e trascina</dt><dd>sposta la vista</dd><dt>, e .</dt><dd>ruota la vista</dd><dt>T</dt><dd>vista dall’alto</dd><dt>0</dt><dd>rimetti a posto la vista</dd></dl></div>`,
     ready: p => (thumbs(p), icons(p))
   },
@@ -102,7 +107,7 @@ export const pages = {
     title: 'Infiltrati',
     dark: true,
     html: () =>
-      `<p class="lead">Dall’altra parte dell’obiettivo. Muoviti dal vivo tra i coni di luce, prendi il bottino, torna fuori. Lei ha già fatto lo stesso percorso alla perfezione.</p><div class="grid">${red
+      `<p class="lead">Dall’altra parte dell’obiettivo. Muoviti dal vivo tra i coni di luce, prendi il bottino, torna fuori. Accanto a ogni edificio c’è il risultato di lei.</p><div class="grid">${red
         .map(l => {
           const s = save.red[l.id];
           return card(
@@ -118,7 +123,7 @@ export const pages = {
     ready: thumbs
   },
   gare: {
-    title: 'Gare',
+    title: 'Classifiche',
     html: () => {
       const n = today(),
         w = R.weekOf(n),
@@ -126,8 +131,8 @@ export const pages = {
         b = save.best[w],
         r = save.run,
         on = r && !r.over && (r.n > 1 || r.lives < 3);
-      return `<div class="split"><div><h2>Edificio del giorno</h2><p>Un codice, un edificio, identico per chiunque. Cambia a mezzanotte, ora italiana.</p><p class="code">PC-${n.replace(/-/g, '')}</p><p>${d ? `Difeso con ${euro(d.cost)}, riconosciuta al ${d.e}%.` : 'Oggi non l’hai ancora difeso.'}</p><div class="row"><a class="btn k" href="#oggi">${d ? 'Rigioca' : 'Gioca'}</a><label>Un altro giorno <input class="field" id="date" type="date" min="${R.START}" max="${n}" value="${n}"></label><button class="btn" id="godate">Apri</button></div></div><div><ol class="lb" id="lb1"></ol></div></div>
-      <div class="split"><div><h2>Turno infinito</h2><p>Edifici sempre nuovi e budget sempre più stretto. Tre notti storte e il turno finisce. La sequenza è la stessa per tutti fino a domenica.</p><p class="code">${w}</p><p>${b ? `Il tuo migliore: ${b.points} punti, ${plural(b.stages, 'edificio', 'edifici')}.` : 'Questa settimana non hai ancora giocato.'}${on ? ` Hai un turno aperto all’edificio ${r.n}.` : ''}</p><div class="row"><a class="btn k" href="#turno">${on && r.ranked && r.week === w ? 'Riprendi' : 'Comincia'}</a><button class="btn" id="free">Turno libero</button></div></div><div><ol class="lb" id="lb2"></ol></div></div>
+      return `<div class="split"><div><h2>Edificio del giorno</h2><p>Un codice, un edificio, identico per chiunque. Cambia a mezzanotte, ora italiana.</p><p class="code">PC-${n.replace(/-/g, '')}</p><p>${d ? `Difeso con ${euro(d.cost)}, riconosciuta al ${d.e}%.` : 'Oggi non l’hai ancora difeso.'}</p><div class="row"><a class="btn k" href="#oggi">${d ? 'Rigioca' : 'Gioca'}</a><label>Un altro giorno <input class="field" id="date" type="date" min="${R.START}" max="${n}" value="${n}"></label><button class="btn" id="godate">Apri</button></div></div><div><h3>Classifica di oggi</h3><ol class="lb" id="lb1"></ol></div></div>
+      <div class="split"><div><h2>Turno infinito</h2><p>Edifici sempre nuovi e budget sempre più stretto. Tre notti storte e il turno finisce. La sequenza è la stessa per tutti fino a domenica.</p><p class="code">${w}</p><p>${b ? `Il tuo migliore: ${b.points} punti, ${plural(b.stages, 'edificio', 'edifici')}.` : 'Questa settimana non hai ancora giocato.'}${on ? ` Hai un turno aperto all’edificio ${r.n}.` : ''}</p><div class="row"><a class="btn k" href="#turno">${on && r.ranked && r.week === w ? 'Riprendi' : 'Comincia'}</a><button class="btn" id="free">Turno libero</button></div></div><div><h3>Questa settimana</h3><ol class="lb" id="lb2"></ol></div></div>
       <p class="fine">In classifica entra la soluzione, non il punteggio: ogni risultato viene rigiocato da zero prima di essere accettato. A parità, resta davanti chi è arrivato prima.</p>`;
     },
     ready: () => {

@@ -80,7 +80,7 @@ function fitHero() {
     w,
     h,
     w > 760
-      ? [h * 0.1, 34, h * 0.1, Math.min(w * 0.45, Math.max(nav.right, head.right) + 10)]
+      ? [h * 0.1, 34, h * 0.1, Math.min(w * 0.55, Math.max(nav.right, head.right) + 10)]
       : [head.bottom - top + 6, 6, h - (nav.top - top) + 6, 6]
   );
 }

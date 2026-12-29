@@ -75,6 +75,7 @@ export function copy(text, button) {
 export function dialog(html, onclose) {
   const d = $('dlg');
   if (d.open) d.close();
+  dispatchEvent(new Event('blur')); // lascia i tasti e le dita ancora premuti
   d.innerHTML = html;
   d.onclose = () => onclose && onclose();
   d.onclick = e => {

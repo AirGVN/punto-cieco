@@ -20,6 +20,7 @@ import {
   setScene,
   small,
   snapshot,
+  state,
   thiefAt,
   title,
   trailOf,
@@ -72,6 +73,7 @@ export class Night {
   }
   enter() {
     const cut = this.bad < 0 ? this.r.cut : -1;
+    say('');
     dark(true);
     audio.setMode('night');
     sfx('dusk');
@@ -167,7 +169,7 @@ export class Night {
       cat.sit = true;
       st.eye = cat;
     }
-    if (res && res !== 'cat') {
+    if (res && res !== 'cat' && !this.shoot) {
       if (this.holes) st.reach = this.reach;
       st.trail = this.trail;
       st.trailMarks = this.marks;
@@ -198,9 +200,16 @@ export class Night {
     this.trail = res === 'cat' ? null : trailOf(L.m, r.steps);
     this.marks = marksOf(L.m, r.steps);
     this.shoot = res === 'win' && this.cam >= 0;
+    if (res === 'win' && !calm()) {
+      // un attimo di primo piano, poi la vista torna com'era
+      const p = thiefAt(L.m, r.steps, this.tau, {});
+      board.focus(p.x, p.y, 1.7);
+      setTimeout(() => state.scene === this && board.unfocus(), 1900);
+    }
     say('');
     let head,
       text,
+      tail = '',
       stars = 0;
     if (!this.replay) {
       save.nights++;
@@ -224,10 +233,10 @@ export class Night {
       } else sfx('lose');
       meter(r.e);
       head = res === 'win' ? 'Presa!' : 'Se n’è andata';
-      text = this.report(res, cost, stars);
+      [text, tail] = this.report(res, cost, stars);
     }
     const s = panel(
-      `<h3>${head}</h3><figure id="shot" hidden></figure>${run ? this.runHead(res, cost) : ''}${text}<div class="row" id="btns">${this.buttons(res)}</div>${res === 'cat' ? '' : this.bars()}${L.live && res === 'win' ? '<ol class="lb" id="mini"></ol>' : ''}${L.id === 'ultimo' && res === 'win' ? '<p>Sul tavolo ha lasciato un biglietto: «Ottimo lavoro. Domani cambio casa.»</p>' : ''}`
+      `<h3>${head}</h3><figure id="shot" hidden></figure>${run ? this.runHead(res, cost) : ''}${text}<div class="row" id="btns">${this.buttons(res)}</div>${tail}${res === 'cat' ? '' : this.bars()}${L.live && res === 'win' ? '<ol class="lb" id="mini"></ol>' : ''}${L.id === 'ultimo' && res === 'win' ? '<p>Sul tavolo ha lasciato un biglietto: «Ottimo lavoro. Domani cambio casa.»</p>' : ''}`
     );
     $('tray').innerHTML =
       `<div id="acts"><button class="ic txt" id="again">Rivedi la notte</button>${res === 'cat' ? '' : '<button class="ic txt" id="holes" aria-pressed="false">Dove arriva</button>'}</div>`;
@@ -270,23 +279,25 @@ export class Night {
     out.push(
       res === 'win'
         ? `Era il percorso migliore che avevo, e anche quello arrivava a ${e}%.`
-        : `${Math.round(r.steps.length * STEP)} secondi tra andata e ritorno, riconosciuta al ${e}%. Ne servivano 100.`
+        : `${Math.round(r.steps.length * STEP)} secondi tra andata e ritorno, riconosciuta al ${e}%. Ne mancavano ${100 - e}.`
     );
     if (waits > 2) out.push(`Ho aspettato ${plural(waits, 'passo', 'passi')} al buio che la rotante guardasse altrove.`);
     if (r.cut >= 0) out.push(`Il dispositivo ${r.cut + 1} mi dava fastidio e l’ho accecato.`);
     if (idle.length)
       out.push(
-        idle.length === 1 ? `Il dispositivo ${idle[0]} non mi ha mai vista.` : `I dispositivi ${idle.join(', ')} non mi hanno mai vista.`
+        idle.length === 1
+          ? `Il dispositivo ${idle[0]} non mi ha mai vista.`
+          : `I dispositivi ${idle.slice(0, -1).join(', ')} e ${idle[idle.length - 1]} non mi hanno mai vista.`
       );
     if (res === 'lose' && r.by[top] > 5) out.push(`L’unico che mi ha dato pensiero è il ${top + 1}.`);
     let intro = '';
     if (L.lesson) intro = res === 'win' ? `<p><b>Nella realtà.</b> ${esc(L.lesson.vero)}</p>` : `<p>${esc(L.lesson.retry)}</p>`;
     else if (res === 'win' && !L.run)
       intro = `${pips(stars)}<p><b>${euro(cost)} spesi.</b> ${cost < L.par ? `Meno del progettista automatico, che ne chiedeva ${L.par}.` : cost === L.par ? 'Quanto il progettista automatico.' : `Il progettista automatico ci riesce con ${euro(L.par)}.`}</p>`;
-    return `${intro}<p><b>Rapporto della ladra.</b> ${out.join(' ')}</p>`;
+    return [intro, `<p><b>Rapporto della ladra.</b> ${out.join(' ')}</p>`];
   }
   bars() {
-    return `<div class="bars">${this.devs.map((d, i) => `<div><span>${i + 1}. ${KIND[d.k].name}</span><u><i style="width:${Math.min(100, this.r.by[i])}%"></i></u><b>${i === this.r.cut ? 'cieco' : Math.round(this.r.by[i]) + '%'}</b></div>`).join('')}</div>`;
+    return `<div class="bars">${this.devs.map((d, i) => (this.r.by[i] < 0.5 && i !== this.r.cut ? '' : `<div><span>${i + 1}. ${KIND[d.k].name}</span><u><i style="width:${Math.min(100, this.r.by[i])}%"></i></u><b>${i === this.r.cut ? 'cieco' : Math.round(this.r.by[i]) + '%'}</b></div>`)).join('')}</div>`;
   }
   runHead(res, cost) {
     const { L } = this,
@@ -297,13 +308,15 @@ export class Night {
         L.gain = R.points(L, cost);
         run.points += L.gain;
         run.runs.push(R.enc(this.devs));
+        if (run.runs.length <= R.MAX_STAGES) run.scored = run.points;
         run.n++;
         if (run.runs.length % 5 === 0) run.lives = Math.min(3, run.lives + 1);
         if (run.runs.length >= 10) award('dieci');
         const b = save.best[run.week];
-        if (run.ranked && (!b || run.points > b.points)) save.best[run.week] = { points: run.points, stages: run.runs.length };
+        if (run.ranked && (!b || run.scored > b.points))
+          save.best[run.week] = { points: run.scored, stages: Math.min(run.runs.length, R.MAX_STAGES) };
       }
-      return `<p class="big">+${L.gain}<small>${run.points} punti in tutto</small></p><p>100 per l’edificio, ${L.gain - 100} di budget risparmiato.${run.runs.length % 5 === 0 ? ' Cinque di fila: recuperi una notte.' : ''}</p>`;
+      return `<p class="big">+${L.gain}<small>${run.points} punti in tutto</small></p><p>${R.worth(L.stage)} per l’edificio, ${L.gain - R.worth(L.stage)} per il budget risparmiato.${run.runs.length % 5 === 0 ? ' Cinque di fila: recuperi una notte.' : ''}</p>`;
     }
     if (!this.replay) {
       run.lives--;
@@ -319,7 +332,7 @@ export class Night {
       win = res === 'win',
       b = (id, t, k) => `<button class="btn${k ? ' ' + k : ''}" id="${id}">${t}</button>`;
     if (run) {
-      const send = run.ranked && run.runs.length ? b('send', `Invia ${run.points} punti`) : '';
+      const send = run.ranked && run.runs.length ? b('send', `Invia ${run.scored} punti`) : '';
       return win
         ? b('next', `Edificio ${run.n}`, 'k') + send
         : run.over
@@ -362,7 +375,7 @@ export class Night {
       if (run ? run.week !== R.weekOf(today()) : L.day !== today())
         return say('Nel frattempo questa gara si è chiusa: non si può più inviare.', 4000);
       run
-        ? submit(R.encEndless(run.week, run.runs), `Turno ${run.week}, ${run.points} punti`)
+        ? submit(R.encEndless(run.week, run.runs.slice(0, R.MAX_STAGES)), `Turno ${run.week}, ${run.scored} punti`)
         : submit(R.encDaily(L.day, devs), `${L.sub}, ${euro(cost)}`);
     });
     on('again', () => setScene(new Night(L, devs, { catT: this.catT, hints: this.hints, replay: true })));

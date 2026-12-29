@@ -28,7 +28,8 @@ import { Plan } from './plan.js';
 
 const { KIND, STEP } = PC,
   DIR = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1], a: [-1, 0], d: [1, 0], w: [0, -1], s: [0, 1] },
-  R = 0.27;
+  R = 0.27,
+  SPEED = 1.15; // caselle per passo: lei taglia in diagonale senza rallentare, qui un piccolo aiuto pareggia
 
 export class Raid {
   constructor(L, devs, cut = -1) {
@@ -203,7 +204,7 @@ export class Raid {
     const q = Math.hypot(dx, dy);
     this.moving = q > 0;
     if (!q) return;
-    const v = (dt / STEP) * 1.06,
+    const v = (dt / STEP) * SPEED,
       nx = this.x + (dx / q) * v,
       ny = this.y + (dy / q) * v;
     let ok = false;
@@ -279,7 +280,7 @@ export class Raid {
     }
     meter(Math.min(100, this.e));
     if (!this.bag) {
-      const l = m.loots.find(n => Math.hypot((n % m.W) + 0.5 - this.x, ((n / m.W) | 0) + 0.5 - this.y) < 1.3);
+      const l = m.goal[c] ? lootBy(m, c) : undefined; // solo di fronte alla teca, come lei
       if (l !== undefined) {
         this.bag = true;
         this.taken = l;

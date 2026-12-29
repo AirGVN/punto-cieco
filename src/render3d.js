@@ -1443,6 +1443,20 @@ class Board3D {
     const y = Math.round(this.goal.yaw / TAU) * TAU;
     this.goal = { yaw: y, pitch: this.opt.pitch || PITCH, zoom: 1, px: 0, py: 0, ...o };
   }
+  /* porta un punto della pianta al centro dello spazio libero, e poi rimette tutto com'era */
+  focus(x, y, z) {
+    const v = this.view,
+      p = this.proj(x, 0.4, y),
+      k = Math.max(z, v.zoom) / v.zoom;
+    this.kept = { ...this.goal };
+    this.goal.zoom = v.zoom * k;
+    this.goal.px = -(p[0] - this.mid[0] - v.px) * k;
+    this.goal.py = -(p[1] - this.mid[1] - v.py) * k;
+  }
+  unfocus() {
+    if (this.kept) this.goal = this.kept;
+    this.kept = null;
+  }
   get moved() {
     const g = this.goal;
     return Math.abs(Math.sin(g.yaw / 2)) > 0.01 || Math.abs(g.pitch - (this.opt.pitch || PITCH)) > 0.01 || g.zoom !== 1 || g.px || g.py;
@@ -1896,7 +1910,7 @@ class Board3D {
     if (st.bare) return;
     g.globalAlpha = Math.min(1, Math.max(0, this.rise * 2 - 1));
     if (this.rise >= 0.6)
-      for (const e of m.entries) {
+      for (const [j, e] of m.entries.entries()) {
         const x = e % m.W,
           z = (e / m.W) | 0,
           dx = x === 0 ? -1 : x === m.W - 1 ? 1 : 0,
@@ -1920,6 +1934,15 @@ class Board3D {
         g.stroke();
         g.fill();
         g.restore();
+        if (st.pick) {
+          // il tasto da premere, appena fuori dalla freccia
+          const c = this.proj(x + 0.5 + dx * 1.75, 0, z + 0.5 + dz * 1.75);
+          g.font = `700 ${Math.max(17, T * 0.6)}px "Barlow Condensed",sans-serif`;
+          g.textAlign = 'center';
+          g.textBaseline = 'middle';
+          g.fillStyle = '#fff';
+          g.fillText(j + 1, c[0], c[1]);
+        }
       }
     const ring = (x, z, r, col, w) => {
       g.beginPath();

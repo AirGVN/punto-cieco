@@ -11,7 +11,7 @@ export const BADGES = {
   tre: ['Tre di notte', 'Fatti svegliare dal gatto.'],
   solo: ['Un occhio basta', 'Fermala con un dispositivo solo, fuori dalla scuola.'],
   ombra: ['Mai stato qui', 'Esci con il bottino e identificazione a zero.'],
-  gemella: ['Gemella', 'Infiltrati spendendo al massimo tre punti più di lei.'],
+  gemella: ['Gemella', 'Esci con al massimo tre punti percentuali più di lei.'],
   fusa: ['Diplomazia', 'Accarezza un gatto durante un’infiltrazione.'],
   dieci: ['Straordinari', 'Difendi dieci edifici in un turno infinito.'],
   settimana: ['Abbonamento', 'Difendi l’edificio del giorno in sette giorni diversi.'],

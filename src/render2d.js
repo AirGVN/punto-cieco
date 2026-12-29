@@ -746,6 +746,8 @@ class Board {
   }
   // la pianta piatta non ruota: comandi della vista senza effetto
   orbit() {}
+  focus() {}
+  unfocus() {}
   zoomAt() {}
   pan() {}
   home() {}

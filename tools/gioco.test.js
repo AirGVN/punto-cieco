@@ -61,7 +61,7 @@ test('trenta giorni di fila hanno una soluzione entro il budget', () => {
   let d = DAY;
   for (let i = 0; i < 30; i++) {
     const l = R.finish(R.daily(d));
-    assert.ok(l.par >= 240 && l.par <= l.budget);
+    assert.ok(l.par >= 150 && l.par <= l.budget);
     d = R.shiftDay(d, 1);
   }
 });
@@ -101,6 +101,24 @@ test('turno infinito: punti ricalcolati edificio per edificio', () => {
     s.reduce((a, l, i) => a + R.points(l, PC.costOf(d[i])), 0)
   );
   bad(() => R.verify(R.encEndless('2026W53', [d[1], d[0]]), NOW), /edificio 1/);
+});
+test('classifica: una chiave, una riga; la lista piena non promette posti', () => {
+  let l = [];
+  for (const [id, name, cost] of [
+    ['k', 'pippo', 300],
+    ['k', 'Pippo', 280],
+    ['z', 'altro', 290]
+  ])
+    l = R.insert(l, { id, name, cost, e: 101, at: name }).list;
+  assert.deepEqual(
+    l.map(r => r.name),
+    ['Pippo', 'altro']
+  );
+  const full = Array.from({ length: 200 }, (_, i) => ({ name: 'n' + i, cost: 100, e: 101, at: '1' })),
+    r = R.insert(full, { name: 'x', cost: 900, e: 101, at: '2' });
+  assert.equal(r.kept, false);
+  assert.equal(r.rank, 0);
+  assert.ok(R.NAME.test('Zoë 7') && !R.NAME.test('Рippo') && !R.NAME.test('<b>'));
 });
 test('classifica: copiare non fa superare, peggiorare non toglie', () => {
   let l = [];

@@ -1,4 +1,5 @@
 /* Righe di classifica e finestra d'invio. */
+import { NAME } from './rules.js';
 import * as scores from './scores.js';
 import { $, copy, dialog, esc, euro, plural } from './ui.js';
 
@@ -24,7 +25,7 @@ export function submit(payload, label) {
     $('ok').onclick = async () => {
       const n = $('nm').value.trim(),
         out = t => ($('sr').textContent = t);
-      if (!/^[\p{L}\p{N} _.-]{2,16}$/u.test(n)) return out('Da 2 a 16 lettere, numeri, spazi, punto o trattino.');
+      if (!NAME.test(n)) return out('Da 2 a 16 lettere, numeri, spazi, punto o trattino.');
       $('ok').disabled = true;
       out('Verifica in corso…');
       try {

@@ -18,7 +18,7 @@ export function makeBoard(cv, opt) {
 }
 export const board = makeBoard($('cv'));
 export const state = { scene: null, open: false };
-export const small = matchMedia('(max-width:700px),(max-width:900px) and (max-aspect-ratio:21/20)');
+export const small = matchMedia('(max-width:900px) and (max-aspect-ratio:21/20)');
 
 let raf = 0,
   last = 0,
@@ -58,7 +58,7 @@ export function mount(L) {
   board.home();
   rise = calm() ? 0 : performance.now();
 }
-export const title = (t, s) => ($('ttl').innerHTML = esc(t) + (s ? `<small>${esc(s)}</small>` : ''));
+export const title = (t, s) => ($('ttl').innerHTML = `<span>${esc(t)}${s ? `<small>${esc(s)}</small>` : ''}</span>`);
 export function meter(v) {
   $('meter').hidden = v === null;
   if (v === null) return;
@@ -71,8 +71,11 @@ export function dark(on) {
 
 /* gli edifici di gara nascono sul posto dal loro codice: a piccoli blocchi, così la pagina resta viva */
 let job = 0;
-export function compute(gen, done, fail) {
-  const me = ++job,
+const ready = new Map(); // edifici già pronti, per codice
+export function compute(code, make, done, fail) {
+  const me = ++job;
+  if (ready.has(code)) return done(ready.get(code));
+  const gen = make(),
     t0 = performance.now();
   $('load').hidden = false;
   $('lb0').style.width = '4%';
@@ -88,13 +91,31 @@ export function compute(gen, done, fail) {
       return fail && fail(e);
     }
     if (!q.done) {
-      $('lb0').style.width = 100 * (1 - Math.exp((t0 - performance.now()) / 900)) + '%';
+      $('lb0').style.width = 100 * (1 - Math.exp((t0 - performance.now()) / 1800)) + '%';
       return setTimeout(step, 0);
     }
     $('load').hidden = true;
+    ready.set(code, q.value);
     done(q.value);
   };
   setTimeout(step, 30);
+}
+/* mentre si gioca, il prossimo edificio si prepara da solo a piccoli sorsi */
+let ahead = null;
+export function prepare(code, make) {
+  if (ready.has(code) || ahead === code) return;
+  ahead = code;
+  const gen = make(),
+    sip = () => {
+      if (ahead !== code || ready.has(code)) return;
+      const t = performance.now();
+      let q;
+      do q = gen.next();
+      while (!q.done && performance.now() - t < 5);
+      if (q.done) ready.set(code, q.value);
+      else setTimeout(sip, document.hidden ? 200 : 16);
+    };
+  setTimeout(sip, 1500);
 }
 
 /* ---------- spazio libero attorno ai pannelli ---------- */
@@ -108,7 +129,9 @@ export function fit() {
     vis = !side.hidden && side.childElementCount;
   $('game').style.setProperty('--th', th + 'px');
   if (!w || !h) return;
-  const p = small.matches ? [76, 14, th + 24 + (vis ? side.offsetHeight + 8 : 0), 14] : [78, vis ? side.offsetWidth + 56 : 40, th + 44, board.gl ? 92 : 40],
+  const p = small.matches
+      ? [76, 14, th + 24 + (vis ? side.offsetHeight + 8 : 0), 14]
+      : [78, vis ? side.offsetWidth + 56 : 40, th + 44, board.gl ? 92 : 40],
     k = [w, h, p].join();
   if (k === board.fk && board.key === board.m) return;
   board.fk = k;
@@ -192,7 +215,7 @@ export function snapshot(st) {
 function frame(ts) {
   if (!state.open) return;
   raf = requestAnimationFrame(frame);
-  const dt = Math.min(0.05, (ts - last) / 1000);
+  const dt = $('dlg').open ? 0 : Math.min(0.05, (ts - last) / 1000); // con una finestra aperta il tempo si ferma
   last = ts;
   if (!state.scene || !board.m || !board.w || !board.layers) return;
   board.rise = rise ? Math.min(1, (ts - rise) / 1300) : 1;
@@ -287,7 +310,7 @@ cv.addEventListener('pointerdown', e => {
     pos = board.pos(...p),
     camera = e.button === 1 || e.button === 2 || e.shiftKey;
   if (camera) e.preventDefault();
-  const taken = !camera && s.press && s.press(cell, pos, e);
+  const taken = !camera && s.press && s.press(cell, pos, e, p);
   drag = { kind: taken ? 'scene' : 'view', from: p, last: p, cell, moved: false, pan: e.shiftKey || e.button === 1, camera };
 });
 cv.addEventListener('pointermove', e => {
@@ -383,6 +406,22 @@ addEventListener('blur', () => {
 });
 
 /* ---------- cose comuni alle scene ---------- */
+/* dispositivo sotto un punto dello schermo: conta il modellino appeso al muro, non solo la casella */
+export function pickDevice(devs, p, reach) {
+  if (!board.gl || !p) return -1;
+  let best = -1,
+    d0 = Math.max(reach, board.T * 0.42);
+  devs.forEach((d, i) => {
+    const [x, z] = board.mount(d),
+      q = board.proj(x, PC.isTrip(d.k) ? (d.k === 'contact' ? 0.7 : 0.1) : 0.62, z),
+      r = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    if (r < d0) {
+      d0 = r;
+      best = i;
+    }
+  });
+  return best;
+}
 export const lerp = (a, b, t) => a + (b - a) * t;
 export function walkCat(L, t, o) {
   const n = L.loop.length;

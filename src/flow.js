@@ -5,7 +5,7 @@ import { levels, red } from './content.js';
 import { lessons } from './lessons.js';
 import { save, persist } from './store.js';
 import { $, dateIt, sfx, today } from './ui.js';
-import { closeTable, compute, dark, meter, mount, openTable, panel, setScene, state, title } from './core.js';
+import { closeTable, compute, dark, meter, mount, openTable, panel, prepare, setScene, state, title } from './core.js';
 import { Plan } from './plan.js';
 import { Raid } from './raid.js';
 import { Yard } from './yard.js';
@@ -120,7 +120,8 @@ export function openDay(day) {
   mark(day === today() ? 'oggi' : 'giorno-' + day);
   wait('Edificio del giorno');
   compute(
-    R.daily(day),
+    day,
+    () => R.daily(day),
     l => {
       const L = dayLevel(l, day);
       begin(L);
@@ -145,6 +146,7 @@ export const newRun = week => ({
   n: 1,
   lives: 3,
   points: 0,
+  scored: 0,
   runs: [],
   over: false
 });
@@ -154,8 +156,10 @@ export function openRun(run) {
   leaveTo = '';
   mark(run.ranked ? 'turno' : 'turno-libero');
   wait('Turno infinito');
+  const code = n => run.seed + ':' + n;
   compute(
-    R.stage(run.seed, run.n),
+    code(run.n),
+    () => R.stage(run.seed, run.n),
     l => {
       const L = make('run', {
         ...l,
@@ -168,11 +172,12 @@ export function openRun(run) {
         run,
         brief:
           run.n === 1
-            ? 'Ogni edificio difeso vale 100 punti, più ogni euro che non spendi. Una notte storta costa una delle tre che hai.'
+            ? 'Ogni edificio vale più del precedente. Risparmiare sul budget dà fino a cento punti in più. Una notte storta costa una delle tre che hai.'
             : MOODS[run.n % MOODS.length]
       });
       begin(L);
       setScene(new Plan(L));
+      prepare(code(run.n + 1), () => R.stage(run.seed, run.n + 1));
     },
     quit
   );
@@ -226,7 +231,7 @@ export function openDare(text) {
   };
   if (d.day) {
     wait('Una sfida per te');
-    compute(R.daily(d.day), go, quit);
+    compute(d.day, () => R.daily(d.day), go, quit);
   } else go({ map: d.map, cat: d.cat });
   return true;
 }

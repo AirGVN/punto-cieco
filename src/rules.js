@@ -4,7 +4,10 @@
 import * as PC from './engine.js';
 
 export const KS = ['fix', 'wide', 'ptz', 'pir', 'contact', 'beam', 'mat'],
-  START = '2026-12-29';
+  START = '2026-12-29',
+  MAX_STAGES = 40, // oltre, il turno continua ma in classifica contano i primi quaranta edifici
+  // solo lettere latine: niente nomi che sembrano uguali a quelli di un altro
+  NAME = /^[\p{Script=Latin}\d _.-]{2,16}$/u;
 function hash(s) {
   let h = 2166136261;
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
@@ -52,14 +55,30 @@ function* build(code, o) {
       const allow = KS.filter(q => stock[q]);
       let best = null;
       for (let q = 1; q <= 2; q++) {
-        const run = PC.designer(m, { allow, stock, cat: g.cat, cut: g.cut, iters: o.cut ? 2400 : 4200, seed: q });
+        const run = PC.designer(m, { allow, stock, cat: g.cat, cut: g.cut, iters: o.cut ? 1800 : 3000, seed: q });
         let s;
         while (!(s = run.next()).done) yield { k, it: s.value.it };
         if (s.value && (!best || s.value.cost < best.cost)) best = s.value;
       }
       if (best) {
-        if (best.cost >= o.min && best.cost <= o.max)
+        if (best.cost >= o.min && best.cost <= o.max) {
+          // l'edificio è accettato: ora il progettista rifinisce, così il suo prezzo è difficile da battere
+          for (let q = 3; q <= 5; q++) {
+            const run = PC.designer(m, {
+              allow,
+              stock,
+              cat: g.cat,
+              cut: g.cut,
+              iters: o.cut ? 1500 : 4200,
+              seed: q,
+              start: q < 5 ? best.devs : undefined
+            });
+            let s;
+            while (!(s = run.next()).done) yield { k, it: s.value.it };
+            if (s.value && s.value.cost < best.cost) best = s.value;
+          }
           return { map: g.map, cat: g.cat, cut: g.cut, stock: { ...stock, ptz: seed % 3 }, par: best.cost, code };
+        }
         break;
       }
       stock.fix += 2;
@@ -88,14 +107,16 @@ function* stage(week, n) {
     entries: n < 5 ? 2 : n < 12 ? undefined : 3,
     cat: n < 3 ? 0 : 0.7,
     cut: n >= 8 && n % 4 === 0,
-    min: n < 4 ? 160 : 240,
+    min: n < 4 ? 150 : Math.min(400, 220 + 8 * n),
     max: n < 4 ? 340 : 760
   });
-  l.budget = ceil10(l.par * Math.max(1.08, 1.62 - 0.05 * n) + Math.max(0, 45 - 5 * n));
+  l.budget = ceil10(l.par * Math.max(1.15, 1.62 - 0.05 * n) + Math.max(0, 45 - 5 * n));
   l.stage = n;
   return l;
 }
-const points = (l, cost) => 100 + l.budget - cost;
+/* valore dell'edificio, che cresce col turno, più la quota di budget risparmiata (da 0 a 100) */
+const worth = n => 100 + 5 * n,
+  points = (l, cost) => worth(l.stage) + Math.floor((100 * (l.budget - cost)) / l.budget);
 
 /* codifica compatta: tipo, casella (base 36, due cifre), direzione a passi di 15° */
 const enc = devs => devs.map(d => KS.indexOf(d.k) + d.c.toString(36).padStart(2, '0') + (Math.round(d.a / 15) % 24).toString(36)).join('');
@@ -141,7 +162,7 @@ function verify(payload, now) {
     const week = weekOf(today);
     if (p[1] !== week) throw new Error('la settimana ' + p[1] + ' non è in gara adesso');
     const runs = p[2].split('-');
-    if (runs.length > 100) throw new Error('turno troppo lungo');
+    if (runs.length > MAX_STAGES) throw new Error('turno troppo lungo');
     let pts = 0;
     runs.forEach((q, i) => {
       try {
@@ -159,15 +180,17 @@ function verify(payload, now) {
 /* ordine di classifica; a parità vince chi è arrivato prima, quindi copiare non fa mai superare l'originale */
 const better = (a, b) =>
   a.board === 'daily' || a.cost !== undefined ? a.cost - b.cost || b.e - a.e : b.points - a.points || b.stages - a.stages;
+/* una riga a testa: l'identità è la chiave quando c'è (server), altrimenti il nome (utente GitHub) */
 function insert(list, row) {
-  const old = list.find(r => r.name === row.name);
+  const same = r => (row.id ? r.id === row.id : r.name === row.name),
+    old = list.find(same);
   if (old && better(row, old) >= 0) return { list, kept: false, rank: list.indexOf(old) + 1 };
   const out = list
-    .filter(r => r !== old)
+    .filter(r => !same(r))
     .concat(row)
     .sort((a, b) => better(a, b) || (a.at < b.at ? -1 : a.at > b.at ? 1 : 0))
     .slice(0, 200);
-  return { list: out, kept: true, rank: out.indexOf(row) + 1 };
+  return { list: out, kept: out.includes(row), rank: out.indexOf(row) + 1 };
 }
 export {
   hash,
@@ -179,6 +202,7 @@ export {
   daily,
   stage,
   finish,
+  worth,
   points,
   enc,
   dec,

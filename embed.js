@@ -1,6 +1,6 @@
 /* Punto cieco su un altro sito:
-   <script src="https://airgvn.github.io/punto-cieco/embed.js" data-play="daily" data-ratio="16/10" async></script>
-   data-play: daily, endless, cantiere, un incarico (tabacchi, forno, …) o infiltrati-forno, infiltrati-museo, … Vuoto: la pagina iniziale. */
+   <script src="https://airgvn.github.io/punto-cieco/embed.js" data-play="oggi" data-ratio="16/10" async></script>
+   data-play: oggi, turno, cantiere, incarico-museo, lezione-cono, infiltrati-salone, … Vuoto: il menu. */
 (function () {
   var s = document.currentScript,
     base = s.src.replace(/embed\.js.*$/, ''),
@@ -9,6 +9,7 @@
   f.src = base + '?embed=1' + (play ? '&play=' + encodeURIComponent(play) : '');
   f.title = 'Punto cieco';
   f.loading = 'lazy';
+  f.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox');
   f.allow = 'autoplay; clipboard-write; fullscreen';
   f.style.cssText =
     'display:block;width:100%;border:0;border-radius:14px;min-height:540px;aspect-ratio:' + (s.getAttribute('data-ratio') || '16/10');

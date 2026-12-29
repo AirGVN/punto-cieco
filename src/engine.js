@@ -461,12 +461,11 @@ function* designer(m, opt) {
         const d = { k, c, a: 0 };
         if (!falseAlarm(m, d, loop)) cand.push(d);
       } else
-        for (let a = 0; a < 360; a += 45) {
-          const d = { k, c, a };
-          let w = 0;
-          const f1 = field(m, k === 'ptz' ? { k: 'fix', c, a } : d, 1);
-          for (const v of f1) if (v) w++;
-          if (w > 5) cand.push(d);
+        for (let a = 0; a < 360; a += 15) {
+          // stessi scatti di chi gioca; si saltano solo le telecamere puntate contro il muro accanto
+          const x = Math.floor((c % m.W) + 0.5 + 0.9 * dcos((a * PI) / 180)),
+            y = Math.floor(((c / m.W) | 0) + 0.5 + 0.9 * dsin((a * PI) / 180));
+          if (!m.opaque[y * m.W + x]) cand.push({ k, c, a });
         }
     }
   if (!cand.length) return null;
@@ -518,13 +517,13 @@ function* designer(m, opt) {
       return (R() * cand.length) | 0;
     };
   const sc = (s, e) => money(s) + Math.max(0, 101 - e) * (cut ? 22 : 12);
-  let cur = [],
-    ce = 0,
-    cs = sc(cur, 0),
-    best = null;
+  let cur = (opt.start || []).map(d => cand.findIndex(q => q.k === d.k && q.c === d.c && q.a === d.a)).filter(j => j >= 0),
+    ce = cur.length ? evalSet(cur) : 0,
+    cs = sc(cur, ce),
+    best = ce >= 101 ? { cost: money(cur), devs: cur.map(j => ({ ...cand[j] })), e: ce } : null;
   const iters = opt.iters || 6000;
   for (let it = 0; it < iters; it++) {
-    const T = 90 * dexp(-2.995732273553991 * ((it % (iters / 3)) / (iters / 3))),
+    const T = (opt.start ? 45 : 90) * dexp(-2.995732273553991 * ((it % (iters / 3)) / (iters / 3))),
       n = cur.slice(),
       r = R();
     if (r < 0.3 || !n.length) n.push(pick());

@@ -2,7 +2,7 @@
 import * as PC from './engine.js';
 import { save, persist } from './store.js';
 import { $, esc, euro, icon, icons, kindIcon, plural, say, sfx, sheet, calm } from './ui.js';
-import { CAT_PACE, board, dark, feedFrame, feedRect, meter, panel, setScene, snapStep, title, walkCat } from './core.js';
+import { CAT_PACE, board, dark, feedFrame, feedRect, meter, panel, pickDevice, setScene, snapStep, title, walkCat } from './core.js';
 import * as audio from './audio.js';
 import { Night } from './night.js';
 
@@ -46,6 +46,8 @@ export class Plan {
     this.trail = from ? from.trail : null;
     this.hints = L.hintsUsed || 0;
     this.kind = KS.find(k => this.left(k) > 0) || null;
+    if (from && this.devs.length === 1) this.sel = 0;
+    this.coach = L.id === 'cono' && L.lesson && !save.lessons.cono && !this.devs.length ? 1 : 0;
   }
   left(k) {
     return (this.L.stock[k] || 0) - this.devs.filter(d => d.k === k).length;
@@ -62,6 +64,22 @@ export class Plan {
     this.brief();
     this.tray();
     this.changed();
+    if (this.coach) this.guide(1);
+  }
+  /* solo la prima volta: una frase per volta, sul plastico */
+  guide(n) {
+    this.coach = n;
+    const [k, c, a] = this.L.sol[0];
+    this.mark = n === 1 ? { k, c, a } : null;
+    say(
+      [
+        '',
+        'Tocca il pavimento qui, dove pulsa il cerchio.',
+        'Montata. Trascinala per girarla dove vuoi.',
+        'Quando sei pronto, premi Fai notte.'
+      ][n],
+      0
+    );
   }
   leave() {
     feedRect(-1);
@@ -75,7 +93,7 @@ export class Plan {
       li = [];
     if (L.lesson) li.push('Trascina su uno spazio vuoto per girare attorno al plastico, rotella o pizzico per avvicinarti.');
     else {
-      if (run) li.push(`Budget ${euro(L.budget)}. Quello che risparmi diventa punti.`);
+      if (run) li.push(`Budget ${euro(L.budget)}. Più ne avanzi, più punti fai.`);
       else if (L.live) li.push(`Il cliente si ferma a ${euro(L.budget)}. Il progettista automatico ci riesce con ${euro(L.par)}.`);
       else li.push(`Tre tacche con ${euro(L.par)} o meno, due con ${euro(L.silver)}. Il cliente si ferma a ${euro(L.budget)}.`);
       if (L.cut) li.push('<b>Tronchese:</b> può accecare un dispositivo a sua scelta.');
@@ -145,6 +163,7 @@ export class Plan {
         n = this.left(k);
       b.disabled = n <= 0;
       b.setAttribute('aria-pressed', this.kind === k);
+      if (this.kind === k) b.scrollIntoView({ block: 'nearest', inline: 'nearest' });
       b.querySelector('em').textContent = n;
       b.setAttribute('aria-label', `${KIND[k].name}, ${KIND[k].cost} euro, ne restano ${n}`);
     }
@@ -194,8 +213,9 @@ export class Plan {
     if (!todo.length) return say('Hai già montato tutto quello che monterebbe il progettista.');
     this.mark = todo[this.hints % todo.length];
     L.hintsUsed = ++this.hints;
+    const n = KIND[this.mark.k].name.toLowerCase();
     say(
-      `Il progettista metterebbe qui un dispositivo: ${KIND[this.mark.k].name.toLowerCase()}.${L.lesson ? '' : ' Con un indizio il massimo è due tacche.'}`,
+      `${this.left(this.mark.k) > 0 ? `Il progettista metterebbe qui un dispositivo: ${n}.` : `Finiti. Tocca il cerchio per spostare lì uno di quelli già montati: ${n}.`}${L.lesson ? '' : ' Con un indizio il massimo è due tacche.'}`,
       4200
     );
   }
@@ -208,6 +228,20 @@ export class Plan {
       sfx('click');
       this.refresh();
       return true;
+    }
+    const h = this.mark;
+    if (h && h.c === c && this.left(h.k) <= 0) {
+      // furgone vuoto: l'indizio sposta un pezzo dello stesso tipo che non sia già al suo posto
+      const j = this.devs.findIndex(d => d.k === h.k && !L.sol.some(q => q[0] === d.k && q[1] === d.c));
+      if (j >= 0) {
+        this.snap();
+        this.devs[j] = { ...h };
+        this.sel = j;
+        this.mark = null;
+        sfx('place');
+        this.changed();
+        return true;
+      }
     }
     const k = this.kind;
     if (!k || !PC.mountable(L.m, k, c)) return false;
@@ -229,16 +263,38 @@ export class Plan {
       say('Di qui passa il gatto: sarà falso allarme.', 3600);
     }
     this.changed();
+    if (this.coach) this.guide(2);
     return true;
   }
   /* puntatore */
-  press(c) {
+  press(c, pos, e, p) {
     this.cursor = -1;
     this.fresh = false;
+    const touch = e.pointerType !== 'mouse',
+      i = pickDevice(this.devs, p, touch ? 22 : 14);
+    if (i >= 0) c = this.devs[i].c;
+    else if (touch && this.kind && c >= 0 && !PC.mountable(this.L.m, this.kind, c)) c = this.nearest(pos);
     if (c < 0 || !this.put(c)) return false;
     this.held = this.sel;
     this.turned = false;
     return true;
+  }
+  /* col dito si sbaglia di poco: vale la casella buona più vicina */
+  nearest([x, y]) {
+    const m = this.L.m;
+    let best = -1,
+      d0 = Math.min(1.6, Math.max(0.75, 20 / board.T));
+    for (let c = 0; c < m.N; c++) {
+      const d = Math.hypot((c % m.W) + 0.5 - x, ((c / m.W) | 0) + 0.5 - y);
+      if (d < d0 && PC.mountable(m, this.kind, c)) {
+        d0 = d;
+        best = c;
+      }
+    }
+    return best;
+  }
+  release() {
+    if (this.coach === 2 && this.turned) this.guide(3);
   }
   move(c, p) {
     const d = this.devs[this.held],
@@ -270,22 +326,32 @@ export class Plan {
       this.sel = -1;
       return this.refresh();
     }
-    if (c < 0 || m.solid[c]) return;
-    if (!k) return say('Scegli prima un dispositivo dal furgone.');
+    if (c < 0) return;
+    if (!k)
+      return say(
+        KS.some(q => this.left(q) > 0)
+          ? 'Scegli prima un dispositivo dal furgone.'
+          : 'Li hai montati tutti. Tocca un dispositivo per girarlo o toglierlo.'
+      );
+    if (m.solid[c] && m.ch[c] !== '#') return;
     sfx('no');
     say(
-      k === 'contact'
-        ? 'Il contatto va su una porta o su un ingresso.'
-        : m.ch[c] === '+' || m.ch[c] === 'E'
-          ? 'Sulle porte vanno solo i contatti.'
-          : m.ban[c]
-            ? 'Zona tratteggiata: qui il cliente non vuole fori nei muri.'
-            : k === 'mat'
-              ? 'Qui il tappeto non ci sta.'
-              : 'Serve un muro accanto per montarlo.'
+      m.ch[c] === '#' && k !== 'contact'
+        ? 'Tocca il pavimento, accanto al muro.'
+        : k === 'contact'
+          ? 'Il contatto va su una porta o su un ingresso.'
+          : m.ch[c] === '+' || m.ch[c] === 'E'
+            ? 'Sulle porte vanno solo i contatti.'
+            : m.ban[c]
+              ? 'Zona tratteggiata: qui il cliente non vuole fori nei muri.'
+              : k === 'mat'
+                ? 'Qui il tappeto non ci sta.'
+                : 'Serve un muro accanto per montarlo.'
     );
   }
-  hover(c) {
+  hover(c, p) {
+    const i = pickDevice(this.devs, p, 14);
+    if (i >= 0) c = this.devs[i].c;
     if (c === this.hot) return;
     this.hot = c;
     this.aim();
