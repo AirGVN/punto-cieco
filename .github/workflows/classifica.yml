@@ -19,9 +19,9 @@ jobs:
       GH_REPO: ${{ github.repository }}
       NUM: ${{ github.event.issue.number }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with: { path: gioco }
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with: { node-version: 22 }
       - name: Apri il ramo della classifica
         run: |

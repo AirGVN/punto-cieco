@@ -14,8 +14,8 @@ jobs:
   prova:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with: { node-version: 22 }
       - run: node --test tools/*.test.js
   sito:
@@ -25,7 +25,7 @@ jobs:
       name: github-pages
       url: ${{ steps.d.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: actions/configure-pages@v5
       - name: Raccogli solo i file del gioco
         run: mkdir _site && cp -r index.html style.css config.js embed.js src fonts docs _site/

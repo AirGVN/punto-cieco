@@ -9,7 +9,7 @@ let save = { b: {}, r: {}, d: {}, plans: {}, cats: 0, draft: null, run: null, be
 try { const o = JSON.parse(localStorage.getItem('pc-save-2') || 'null'); if (o) save = Object.assign(save, o); else { const v = JSON.parse(localStorage.getItem('pc-save') || 'null'); if (v) Object.assign(save, { b: v.b || {}, r: v.r || {}, cats: v.cats || 0, draft: v.draft || null }); } } catch (e) {}
 const store = () => { try { const k = Object.keys(save.plans); if (k.length > 60) k.slice(0, k.length - 60).forEach(q => delete save.plans[q]); localStorage.setItem('pc-save-2', JSON.stringify(save)); } catch (e) {} };
 const mkBoard = (cv, o) => { if (PCR3.supported && !Q.has('2d')) try { return new PCR3.Board3D(cv, o); } catch (e) { console.warn('3D non disponibile, uso la pianta piatta', e); } return new PCR.Board(cv); };
-const board = mkBoard($('cv')); let L = null, G = null, screen = 'home', raf = 0, T0 = 0, riseAt = 0;
+const board = mkBoard($('cv')); const SMALL = matchMedia('(max-width:700px),(max-width:900px) and (max-aspect-ratio:21/20)'); let L = null, G = null, screen = 'home', raf = 0, T0 = 0, riseAt = 0;
 const today = () => R.dayOf(new Date());
 const tell = (event, data) => { if (parent !== self) parent.postMessage({ source: 'punto-cieco', event, ...data }, '*'); };
 const pips = n => `<span class="pips" role="img" aria-label="${n} tacche su 3">${[1, 2, 3].map(i => `<i class="${i <= n ? 'on' : ''}"></i>`).join('')}</span>`;
@@ -90,7 +90,7 @@ function open(l) {
 $('back').onclick = () => { if (G && G.mode === 'edit') saveDraft(); if (L && L.fromEditor && G && G.mode !== 'edit') editor(); else home(); };
 const say = (t, ms) => { const e = $('say'); clearTimeout(say.t); e.hidden = !t; e.textContent = t || ''; if (t && ms !== 0) say.t = setTimeout(() => e.hidden = true, ms || 2600); };
 const meter = v => { $('meter').hidden = v === null; if (v !== null) { $('mb').style.width = Math.min(100, v) + '%'; $('mv').textContent = Math.floor(v) + '%'; } };
-function fit() { if (screen === 'home') return fitHero(); if (!board.m) return; const s = $('stage'), w = s.clientWidth, h = s.clientHeight, th = $('tray').offsetHeight, small = innerWidth <= 900, sd = $('side'), vis = !sd.hidden && sd.childElementCount; $('game').style.setProperty('--th', th + 'px'); if (!w || !h) return; const p = small ? [72, 14, th + 24 + (vis ? sd.offsetHeight + 8 : 0), 14] : [78, vis ? sd.offsetWidth + 56 : 40, th + 44, 40], k = [w, h, p].join(); if (k === board.fk && board.key === board.m) return; board.fk = k; board.key = board.m; board.resize(w, h, p); }
+function fit() { if (screen === 'home') return fitHero(); if (!board.m) return; const s = $('stage'), w = s.clientWidth, h = s.clientHeight, th = $('tray').offsetHeight, small = SMALL.matches, sd = $('side'), vis = !sd.hidden && sd.childElementCount; $('game').style.setProperty('--th', th + 'px'); if (!w || !h) return; const p = small ? [72, 14, th + 24 + (vis ? sd.offsetHeight + 8 : 0), 14] : [78, vis ? sd.offsetWidth + 56 : 40, th + 44, 40], k = [w, h, p].join(); if (k === board.fk && board.key === board.m) return; board.fk = k; board.key = board.m; board.resize(w, h, p); }
 const ro = new ResizeObserver(fit); for (const i of ['stage', 'side', 'tray', 'hero']) ro.observe($(i));
 
 /* ---------- progetto ---------- */
