@@ -12,6 +12,7 @@ import {
   meter,
   onGrip,
   panel,
+  room,
   pickDevice,
   setScene,
   snapStep,
@@ -170,6 +171,8 @@ export class Plan {
   }
   refresh() {
     if (this.kind && this.left(this.kind) <= 0) this.kind = null;
+    if (this.devs.length) this.busy = true;
+    room(this.busy, this.busy);
     const L = this.L,
       d = this.devs[this.sel],
       turn = d && PC.turns(d.k);

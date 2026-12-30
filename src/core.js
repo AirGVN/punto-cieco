@@ -26,6 +26,7 @@ let raf = 0,
 export function setScene(scene) {
   if (state.scene && state.scene.leave) state.scene.leave();
   state.scene = scene;
+  room(false);
   $('cv').style.cursor = '';
   if (scene.enter) scene.enter();
   fit();
@@ -119,6 +120,13 @@ export function prepare(code, make) {
 }
 
 /* ---------- spazio libero attorno ai pannelli ---------- */
+/* in verticale lo spazio è poco: il monitor ha un posto suo in alto e la scheda si riduce al titolo */
+export function room(monitor, mini = false) {
+  const c = $('game').classList;
+  c.toggle('mon', !!(monitor && board.gl && settings.feed));
+  c.toggle('mini', mini);
+  fit();
+}
 export function fit() {
   if (!state.open || !board.m) return;
   const s = $('stage'),
@@ -128,9 +136,10 @@ export function fit() {
     side = $('side'),
     vis = !side.hidden && side.childElementCount;
   $('game').style.setProperty('--th', th + 'px');
+  $('game').style.setProperty('--sh', (vis ? side.offsetHeight : 0) + 'px');
   if (!w || !h) return;
   const p = small.matches
-      ? [76, 14, th + 24 + (vis ? side.offsetHeight + 8 : 0), 14]
+      ? [$('game').classList.contains('mon') ? 170 : 128, 14, th + 24 + (vis ? side.offsetHeight + 8 : 0), 14]
       : [78, vis ? side.offsetWidth + 56 : 40, th + 44, board.gl ? 92 : 40],
     k = [w, h, p].join();
   if (k === board.fk && board.key === board.m) return;

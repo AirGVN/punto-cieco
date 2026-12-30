@@ -17,6 +17,7 @@ import {
   marksOf,
   meter,
   panel,
+  room,
   setScene,
   small,
   snapshot,
@@ -75,6 +76,7 @@ export class Night {
     const cut = this.bad < 0 ? this.r.cut : -1;
     say('');
     dark(true);
+    room(true);
     audio.setMode('night');
     sfx('dusk');
     meter(0);
@@ -207,6 +209,7 @@ export class Night {
       setTimeout(() => state.scene === this && board.unfocus(), 1900);
     }
     say('');
+    room(false);
     let head,
       text,
       tail = '',

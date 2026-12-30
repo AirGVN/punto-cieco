@@ -13,6 +13,7 @@ import {
   marksOf,
   meter,
   panel,
+  room,
   setScene,
   thiefAt,
   title,
@@ -99,6 +100,7 @@ export class Raid {
   go(c) {
     const W = this.L.m.W;
     this.mode = 'run';
+    room(true, true);
     this.x = (c % W) + 0.5;
     this.y = ((c / W) | 0) + 0.5;
     this.cell = -1;
@@ -296,6 +298,7 @@ export class Raid {
       o = Math.round(opt.e),
       e = Math.round(this.e);
     this.mode = 'done';
+    room(false);
     this.moving = false;
     this.trail = trailOf(L.m, opt.steps);
     this.marks = marksOf(L.m, opt.steps);
