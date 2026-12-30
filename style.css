@@ -1513,15 +1513,26 @@ dialog h2 {
   #acts .btn {
     padding: 0 12px;
   }
+  /* tutti i dispositivi in vista, anche quando sono sette: niente da scorrere */
   .kd {
-    flex-basis: 57px;
+    flex: 1 1 0;
+    min-width: 0;
     padding: 5px 0 7px;
   }
   .kd b {
     font-size: 13px;
   }
   .kd em {
-    right: 4px;
+    right: 2px;
+  }
+  #kinds:has(.kd:nth-child(6)) {
+    gap: 0;
+  }
+  #kinds:has(.kd:nth-child(6)) .kd b {
+    font-size: 12.5px;
+  }
+  #kinds:has(.kd:nth-child(7)) .kd b {
+    font-size: 11.5px;
   }
 }
 .calm *,
