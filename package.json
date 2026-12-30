@@ -2,6 +2,7 @@
   "name": "punto-cieco",
   "version": "1.0.0",
   "private": true,
+  "license": "SEE LICENSE IN LICENSE",
   "type": "module",
   "description": "Gioco di strategia: monta i sensori, poi una ladra che calcola il percorso perfetto prova a entrare.",
   "scripts": {

@@ -2,7 +2,22 @@
 import * as PC from './engine.js';
 import { save, persist } from './store.js';
 import { $, esc, euro, icon, icons, kindIcon, plural, say, sfx, sheet, calm } from './ui.js';
-import { CAT_PACE, board, dark, feedFrame, feedRect, meter, panel, pickDevice, setScene, snapStep, title, walkCat } from './core.js';
+import {
+  CAT_PACE,
+  board,
+  dark,
+  feedFrame,
+  feedRect,
+  gripOf,
+  meter,
+  onGrip,
+  panel,
+  pickDevice,
+  setScene,
+  snapStep,
+  title,
+  walkCat
+} from './core.js';
 import * as audio from './audio.js';
 import { Night } from './night.js';
 
@@ -75,7 +90,7 @@ export class Plan {
       [
         '',
         'Tocca il pavimento qui, dove pulsa il cerchio.',
-        'Montata. Trascinala per girarla dove vuoi.',
+        'Montata. Trascina il pallino blu per girarla.',
         'Quando sei pronto, premi Fai notte.'
       ][n],
       0
@@ -91,6 +106,7 @@ export class Plan {
       run = L.run,
       best = L.kind === 'blue' ? save.blue[L.id] : L.kind === 'day' ? save.days[L.day] : null,
       li = [];
+    if (L.lesson) li.push('Trascina un dispositivo per spostarlo, il suo pallino blu per girarlo.');
     if (L.lesson) li.push('Trascina su uno spazio vuoto per girare attorno al plastico, rotella o pizzico per avvicinarti.');
     else {
       if (run) li.push(`Budget ${euro(L.budget)}. Più ne avanzi, più punti fai.`);
@@ -266,27 +282,35 @@ export class Plan {
     if (this.coach) this.guide(2);
     return true;
   }
-  /* puntatore */
+  /* puntatore: il corpo del dispositivo si sposta, la maniglia blu davanti a lui lo gira */
   press(c, pos, e, p) {
     this.cursor = -1;
-    this.fresh = false;
-    const touch = e.pointerType !== 'mouse',
-      i = pickDevice(this.devs, p, touch ? 22 : 14);
+    this.fresh = this.turned = false;
+    const m = this.L.m,
+      touch = e.pointerType !== 'mouse';
+    if (onGrip(m, this.devs[this.sel], p, touch ? 26 : 16)) {
+      this.held = this.sel;
+      this.grab = 'turn';
+      return true;
+    }
+    const i = pickDevice(this.devs, p, touch ? 22 : 14);
     if (i >= 0) c = this.devs[i].c;
-    else if (touch && this.kind && c >= 0 && !PC.mountable(this.L.m, this.kind, c)) c = this.nearest(pos);
+    else if (touch && this.kind && c >= 0 && !PC.mountable(m, this.kind, c)) c = this.nearest(pos, this.kind, Math.max(0.75, 20 / board.T));
     if (c < 0 || !this.put(c)) return false;
     this.held = this.sel;
-    this.turned = false;
+    // appena montato, lo stesso gesto lo orienta; dopo, trascinarlo lo sposta
+    this.grab = this.fresh ? 'turn' : 'carry';
+    this.offset = [(c % m.W) + 0.5 - pos[0], ((c / m.W) | 0) + 0.5 - pos[1]];
     return true;
   }
-  /* col dito si sbaglia di poco: vale la casella buona più vicina */
-  nearest([x, y]) {
+  /* casella buona e libera più vicina a un punto; "self" è il dispositivo che si sta spostando */
+  nearest([x, y], k, reach, self) {
     const m = this.L.m;
     let best = -1,
-      d0 = Math.min(1.6, Math.max(0.75, 20 / board.T));
+      d0 = Math.min(1.6, reach);
     for (let c = 0; c < m.N; c++) {
       const d = Math.hypot((c % m.W) + 0.5 - x, ((c / m.W) | 0) + 0.5 - y);
-      if (d < d0 && PC.mountable(m, this.kind, c)) {
+      if (d < d0 && PC.mountable(m, k, c) && !this.devs.some(q => q !== self && q.c === c)) {
         d0 = d;
         best = c;
       }
@@ -294,30 +318,77 @@ export class Plan {
     return best;
   }
   release() {
+    if (this.grab === 'carry' && this.turned) this.settle(this.devs[this.held]);
     if (this.coach === 2 && this.turned) this.guide(3);
   }
   move(c, p) {
-    const d = this.devs[this.held],
-      W = this.L.m.W;
-    if (!d || !PC.turns(d.k)) return;
+    const d = this.devs[this.held];
+    if (!d) return;
+    this.grab === 'carry' ? this.carry(d, p) : this.point(d, p);
+  }
+  edited() {
+    // un solo passo di "Annulla" per tutto il gesto
+    if (!this.turned && !this.fresh) this.snap();
+    this.turned = true;
+  }
+  carry(d, p) {
+    const c = this.nearest([p[0] + this.offset[0], p[1] + this.offset[1]], d.k, 1.3, d);
+    if (c >= 0 && c !== d.c) this.shift(d, c);
+  }
+  shift(d, c) {
+    this.edited();
+    d.c = c;
+    if (d.k === 'beam' && PC.trips(this.L.m, d).length < 2) d.a = bestAim(this.L, 'beam', c);
+    this.mark = null;
+    sfx('turn');
+    this.changed();
+  }
+  settle(d) {
+    sfx('place');
+    if (PC.falseAlarm(this.L.m, d, this.L.loop)) {
+      sfx('meow');
+      say('Di qui passa il gatto: sarà falso allarme.', 3600);
+    }
+  }
+  point(d, p) {
+    const W = this.L.m.W;
+    if (!PC.turns(d.k)) return;
     const dx = p[0] - (d.c % W) - 0.5,
       dy = p[1] - ((d.c / W) | 0) - 0.5;
     if (Math.hypot(dx, dy) < 0.75) return;
     const q = d.k === 'beam' ? 90 : 15,
       a = (Math.round((Math.atan2(dy, dx) * 180) / Math.PI / q) * q + 360) % 360;
     if (a === d.a) return;
-    if (!this.turned && !this.fresh) this.snap();
-    this.turned = true;
+    this.edited();
     d.a = a;
     sfx('turn');
     this.changed();
   }
-  cancel() {
-    // un secondo dito vuol dire che si voleva muovere la vista: il dispositivo appena posato torna nel furgone
-    if (this.fresh) {
-      this.undo();
-      this.fresh = false;
+  /* da tastiera: la prossima casella buona in quella direzione */
+  nudge(dx, dy) {
+    const d = this.devs[this.sel],
+      m = this.L.m;
+    if (!d) return;
+    let best = -1,
+      d0 = 1e9;
+    for (let c = 0; c < m.N; c++) {
+      const x = (c % m.W) - (d.c % m.W),
+        y = ((c / m.W) | 0) - ((d.c / m.W) | 0),
+        along = x * dx + y * dy,
+        off = Math.abs(x * dy - y * dx);
+      if (along <= 0 || off > along || along + off * 2 >= d0 || !PC.mountable(m, d.k, c) || this.devs.some(q => q.c === c)) continue;
+      d0 = along + off * 2;
+      best = c;
     }
+    if (best < 0) return sfx('no');
+    this.fresh = this.turned = false;
+    this.shift(d, best);
+    this.settle(d);
+  }
+  cancel() {
+    // un secondo dito vuol dire che si voleva muovere la vista: il gesto appena iniziato si annulla
+    if (this.fresh || this.turned) this.undo();
+    this.fresh = this.turned = false;
   }
   miss(c) {
     const m = this.L.m,
@@ -331,7 +402,7 @@ export class Plan {
       return say(
         KS.some(q => this.left(q) > 0)
           ? 'Scegli prima un dispositivo dal furgone.'
-          : 'Li hai montati tutti. Tocca un dispositivo per girarlo o toglierlo.'
+          : 'Li hai montati tutti. Trascina un dispositivo per spostarlo, o toccalo per girarlo e toglierlo.'
       );
     if (m.solid[c] && m.ch[c] !== '#') return;
     sfx('no');
@@ -350,12 +421,14 @@ export class Plan {
     );
   }
   hover(c, p) {
-    const i = pickDevice(this.devs, p, 14);
+    const i = pickDevice(this.devs, p, 14),
+      grip = onGrip(this.L.m, this.devs[this.sel], p, 16);
+    $('cv').style.cursor = grip || i >= 0 ? 'grab' : this.ghost ? 'copy' : '';
     if (i >= 0) c = this.devs[i].c;
     if (c === this.hot) return;
     this.hot = c;
     this.aim();
-    $('cv').style.cursor = this.ghost ? 'copy' : this.devs.some(d => d.c === c) ? 'pointer' : '';
+    if (!grip && i < 0) $('cv').style.cursor = this.ghost ? 'copy' : '';
   }
   key(k, e) {
     if ((e.ctrlKey || e.metaKey) && k === 'z') return (this.undo(), true);
@@ -380,6 +453,7 @@ export class Plan {
     if (k.startsWith('Arrow')) {
       const m = this.L.m,
         [dx, dy] = snapStep((k === 'ArrowRight') - (k === 'ArrowLeft'), (k === 'ArrowDown') - (k === 'ArrowUp'));
+      if (e.shiftKey) return (this.nudge(dx, dy), true);
       if (this.cursor < 0) this.cursor = this.hot >= 0 ? this.hot : (m.H >> 1) * m.W + (m.W >> 1);
       else
         this.cursor =
@@ -413,6 +487,7 @@ export class Plan {
         hint: this.mark,
         cov: this.cov,
         cursor: this.cursor,
+        grip: this.night < 0.5 && gripOf(L.m, d),
         cat: walkCat(L, this.catT, this),
         phase: calm() ? P / 4 : t * 1.6
       };

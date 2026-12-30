@@ -422,6 +422,19 @@ export function pickDevice(devs, p, reach) {
   });
   return best;
 }
+/* maniglia per girare il dispositivo scelto: un punto sul pavimento, davanti a lui */
+export function gripOf(m, d) {
+  if (!d || !PC.turns(d.k)) return null;
+  const a = (d.a * Math.PI) / 180,
+    r = 1.7;
+  return [(d.c % m.W) + 0.5 + Math.cos(a) * r, ((d.c / m.W) | 0) + 0.5 + Math.sin(a) * r];
+}
+export function onGrip(m, d, p, reach) {
+  const h = gripOf(m, d);
+  if (!h || !p) return false;
+  const q = board.gl ? board.proj(h[0], 0.03, h[1]) : [board.ox + h[0] * board.T, board.oy + h[1] * board.T];
+  return Math.hypot(q[0] - p[0], q[1] - p[1]) < reach;
+}
 export const lerp = (a, b, t) => a + (b - a) * t;
 export function walkCat(L, t, o) {
   const n = L.loop.length;

@@ -1969,6 +1969,30 @@ class Board3D {
       g.lineWidth = 2.8;
       g.stroke();
     }
+    if (st.grip) {
+      // maniglia: linea sottile e pallino, per girare il dispositivo scelto
+      const [x, z] = this.mount(devs[st.sel]),
+        a = this.proj(x, 0.62, z),
+        b = this.proj(st.grip[0], 0.03, st.grip[1]),
+        l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1,
+        r = Math.max(15, T * 0.56);
+      for (const [col, w, q] of [
+        ['#fff', 5.5, 10],
+        ['#1557ff', 2.8, 8]
+      ]) {
+        g.strokeStyle = g.fillStyle = col;
+        g.lineWidth = w;
+        if (l > r) {
+          g.beginPath();
+          g.moveTo(a[0] + ((b[0] - a[0]) / l) * r, a[1] + ((b[1] - a[1]) / l) * r);
+          g.lineTo(b[0], b[1]);
+          g.stroke();
+        }
+        g.beginPath();
+        g.arc(b[0], b[1], q, 0, TAU);
+        g.fill();
+      }
+    }
     if (st.hint) {
       const [x, z] = this.mount(st.hint),
         p = this.proj(x, 0.62, z);

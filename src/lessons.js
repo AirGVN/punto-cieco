@@ -4,7 +4,7 @@ import { lessonMaps } from './content.js';
 const TEXT = {
   cono: [
     'Il cono',
-    'Una telecamera fissa, un corridoio. Si monta toccando il pavimento accanto a un muro. Tieni premuto e trascina per girarla verso il passaggio.',
+    'Una telecamera fissa, un corridoio. Si monta toccando il pavimento accanto a un muro. Poi trascina il pallino blu per girarla verso il passaggio.',
     'Se la punti contro il muro di fronte la vedi passare per un attimo. Puntala nel senso del corridoio.',
     'Quanto vede largo una telecamera dipende dalla focale. Un’ottica corta, da 2,8 mm, prende tutta la stanza; una da 12 mm ne prende una fetta, ma ci leggi una faccia in fondo. Più largo vuol dire meno dettaglio.'
   ],

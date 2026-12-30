@@ -93,6 +93,10 @@ npm test      # regole, verifica, contenuti, codici
 
 Modificare `engine.js` o `rules.js` cambia gli edifici di gara già in corso: un test controlla le impronte di alcuni di loro e fallisce se succede.
 
+## Diritti
+
+Tutti i diritti riservati. Puoi giocare, incorporare il gioco nel tuo sito con l'iframe qui sopra e leggere il codice. Non puoi venderlo, né copiarlo, modificarlo o ripubblicarlo senza permesso scritto. Le condizioni complete sono in [LICENSE](LICENSE).
+
 ## Crediti
 
 Un gioco di [AirGVN](https://github.com/AirGVN). Codice, grafica e suoni scritti con Claude, di Anthropic. Carattere [Barlow](https://github.com/jpt/barlow) di Jeremy Tribby, licenza [SIL Open Font](fonts/OFL.txt).

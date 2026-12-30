@@ -1050,6 +1050,16 @@ class Board {
         g.stroke();
       }
     }
+    if (st.grip)
+      for (const [col, r] of [
+        ['#fff', 0.42],
+        ['#1557ff', 0.32]
+      ]) {
+        g.fillStyle = col;
+        g.beginPath();
+        g.arc(st.grip[0] * T, st.grip[1] * T, T * r, 0, TAU);
+        g.fill();
+      }
     if (st.cursor >= 0) {
       g.strokeStyle = '#1557ff';
       g.lineWidth = T * 0.1;
