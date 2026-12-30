@@ -950,7 +950,7 @@ void main(){
  if(uFloor>1.5){vec2 d=abs(vP.xz-uSize*.5-vec2(.55,.75))-uSize*.5;float s=length(max(d,0.))+min(max(d.x,d.y),0.);float a=exp(-max(s,0.)*1.15)*.30*texture(uShade,clamp((vP.xz-vec2(.5,.6))/uSize,.01,.99)).b;o=vec4(uBg*(1.-a*(1.-.25*uNight))+(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5)/200.,1.);return;}
  vec3 base=vC,L=normalize(vec3(-.5,.78,-.38));float sh=1.,ao=1.;vec2 luv=uv;
  if(uFloor>.5){base=texture(uTex,uv).rgb;vec4 s=texture(uShade,uv);sh=1.-s.r*.62;ao=1.-s.g*.5;}
- else luv=(vP.xz+N.xz*.2)/uSize;
+ else luv=(vP.xz+N.xz*.07)/uSize;
  vec2 li=texture(uLight,luv).rg;float inb=step(0.,luv.x)*step(luv.x,1.)*step(0.,luv.y)*step(luv.y,1.);li*=inb;
  float dif=max(dot(N,L),0.),sky=.5+.5*N.y;float vert=uFloor>.5?1.:mix(.78+.22*smoothstep(0.,.55,vP.y),1.,step(.7,N.y));
  vec3 day;if(uFloor>.5){day=base*mix(vec3(.80,.84,.87),vec3(1.),sh)*ao;float y=clamp(li.r+li.g*.75,0.,1.);day=mix(day,day*vec3(1.,.80,.13)*1.04,y*.92);}
@@ -1166,7 +1166,7 @@ class Board3D {
           (z < H - 1 && wall(i + W) ? 's' : '');
         S.box(x, -0.22, z, 1, WALL + 0.22, 1, C.wall, 0, C.cap, f);
       } else if (c !== ' ') {
-        if (!x || !z || x === W - 1 || z === H - 1) S.box(x, -0.22, z, 1, 0.22, 1, C.wall, 0, C.wall);
+        if (!x || !z || x === W - 1 || z === H - 1) S.box(x, -0.22, z, 1, 0.205, 1, C.wall, 0, C.wall); // appena sotto il pavimento: alla stessa altezza sfarfallano
         if ('SRTCOBPK'.includes(c)) furniture(S, c, x, z, m);
         else if (c === '$') S.box(x + 0.2, 0, z + 0.2, 0.6, 0.42, 0.6, C.white, 0.03, C.white);
         else if (c === 'G') {
@@ -1264,8 +1264,17 @@ class Board3D {
       INS = { P: 3, $: 2 };
     for (let y = 0; y < h; y++)
       for (let x = 0; x < w; x++) {
-        const c = m.ch[((y / R) | 0) * W + ((x / R) | 0)],
-          t = HT[c] || 0,
+        const i = ((y / R) | 0) * W + ((x / R) | 0),
+          c = m.ch[i];
+        if (c === '+' || c === 'E') {
+          // l'anta chiusa fa ombra anche lei
+          const X = i % W,
+            flat = X > 0 && X < W - 1 && m.solid[i - 1] && m.solid[i + 1],
+            q = (flat ? y : x) % R;
+          if (q === 4 || q === 5) hm[y * w + x] = WALL;
+          continue;
+        }
+        const t = HT[c] || 0,
           e = INS[c] || 0;
         if (t && (!e || (x % R >= e && x % R < R - e && y % R >= e && y % R < R - e))) hm[y * w + x] = t;
       }
@@ -1329,7 +1338,7 @@ class Board3D {
     }
     gl.bindTexture(gl.TEXTURE_2D, this.tS);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, px);
-    this.lc = cvs(W * 14, H * 14);
+    this.lc = cvs(W * 32, H * 32);
     this.lx = this.lc.getContext('2d');
     this.dc = cvs(W * 40, H * 40);
     this.dx = this.dc.getContext('2d');
@@ -1528,7 +1537,7 @@ class Board3D {
     if (key === this.lkey) return;
     this.lkey = key;
     const g = this.lx,
-      K = 14,
+      K = 32,
       m = this.m;
     g.globalCompositeOperation = 'source-over';
     g.fillStyle = '#000';
@@ -1552,7 +1561,7 @@ class Board3D {
       p.forEach(([a, b], i) => (i ? g.lineTo(a * K, b * K) : g.moveTo(a * K, b * K)));
       g.closePath();
       g.fill();
-      if (!ch) this.polys.push([d, p]);
+      if (!ch) this.polys.push([d, PCR.conePoly(m, d, st.phase || 0, false)]); // il velo di luce ignora i vani delle porte: niente pieghe
     };
     devs.forEach((d, i) => {
       if (i !== st.cut) cone(d, 0, 1);
@@ -1604,7 +1613,7 @@ class Board3D {
     if (st.cov && !n) {
       g.fillStyle = 'rgba(23,25,26,.82)';
       for (let i = 0; i < m.N; i++)
-        if (st.cov[i] > 0.5 && !m.solid[i]) {
+        if (st.cov[i] > 0.5 && !m.solid[i] && m.ch[i] !== '+' && m.ch[i] !== 'E') {
           g.beginPath();
           g.arc(X(i), Y(i), K * Math.min(0.17, 0.03 + st.cov[i] * 0.0055), 0, TAU);
           g.fill();

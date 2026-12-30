@@ -609,7 +609,7 @@ function device(g, d, x, y, r, o) {
   }
   g.restore();
 }
-function cast(m, x, y, a, R) {
+function cast(m, x, y, a, R, recess = true) {
   // distanza al primo ostacolo opaco (DDA)
   const dx = Math.cos(a),
     dy = Math.sin(a);
@@ -633,21 +633,29 @@ function cast(m, x, y, a, R) {
       cy += sy;
     }
     if (t > R) return R;
-    if (cx < 0 || cy < 0 || cx >= m.W || cy >= m.H || m.opaque[cy * m.W + cx]) return t + 0.02;
+    if (cx < 0 || cy < 0 || cx >= m.W || cy >= m.H) return t + 0.02;
+    const i = cy * m.W + cx;
+    if (recess && (m.ch[i] === '+' || m.ch[i] === 'E')) {
+      // la luce entra nel vano e si ferma sull'anta, che sta a metà della casella
+      const flat = cx > 0 && cx < m.W - 1 && m.solid[i - 1] && m.solid[i + 1],
+        leaf = flat ? (dy ? (cy + 0.5 - y) / dy : 1e9) : dx ? (cx + 0.5 - x) / dx : 1e9;
+      return Math.min(R, leaf > t ? leaf : 1e9, mx, my);
+    }
+    if (m.opaque[i]) return t + 0.02;
   }
 }
-function conePoly(m, d, phase) {
+function conePoly(m, d, phase, recess) {
   const K = KIND[d.k],
     x = (d.c % m.W) + 0.5,
     y = ((d.c / m.W) | 0) + 0.5,
     full = d.k === 'pir',
     a0 = full ? 0 : rad(dirAt(d, phase) - K.fov / 2),
     sp = full ? TAU : rad(K.fov),
-    n = Math.ceil(sp / 0.022),
+    n = Math.ceil(sp / 0.009),
     pts = full ? [] : [[x, y]];
   for (let i = 0; i <= n; i++) {
     const a = a0 + (sp * i) / n,
-      r = cast(m, x, y, a, K.range);
+      r = cast(m, x, y, a, K.range, recess);
     pts.push([x + Math.cos(a) * r, y + Math.sin(a) * r]);
   }
   return pts;
