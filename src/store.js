@@ -1,5 +1,6 @@
 /* Progressi e impostazioni: solo nel browser di chi gioca, niente cookie, niente rete. */
-const KEY = 'punto-cieco',
+const beta = !!(window.PC_CONFIG && window.PC_CONFIG.beta),
+  KEY = beta ? 'punto-cieco-beta' : 'punto-cieco', // stesso indirizzo, salvataggi separati
   blank = () => ({
     v: 3,
     blue: {},
@@ -72,7 +73,7 @@ function tidy(s) {
 }
 export const save = merge(blank(), read(KEY));
 export const settings = merge(defaults(), read(KEY + ':opzioni'));
-if (!read(KEY)) {
+if (!beta && !read(KEY)) {
   const old = read('pc-save-2') || read('pc-save');
   if (old) Object.assign(save, { blue: old.b || {}, red: old.r || {}, cats: +old.cats || 0 });
 }

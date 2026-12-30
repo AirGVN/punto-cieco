@@ -1,0 +1,17 @@
+name: Beta
+on:
+  push:
+    branches: [beta]
+permissions: {}
+jobs:
+  avvia:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write # solo per avviare "Sito", che gira sempre dal ramo main
+    steps:
+      - name: Ripubblica sito e beta
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh workflow run pages.yml --ref main

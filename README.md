@@ -93,6 +93,16 @@ npm test      # regole, verifica, contenuti, codici
 
 Modificare `engine.js` o `rules.js` cambia gli edifici di gara già in corso: un test controlla le impronte di alcuni di loro e fallisce se succede.
 
+## Provare prima di pubblicare
+
+Il ramo `beta` esce su [/punto-cieco/beta/](https://airgvn.github.io/punto-cieco/beta/), accanto al gioco vero. Salvataggi e impostazioni sono separati e i punteggi non si inviano. In fondo al menu c'è la versione in prova.
+
+1. Ogni modifica nasce su un suo ramo, con una PR verso `main`.
+2. Lo stesso ramo si unisce anche a `beta`: `git switch beta && git merge origin/main && git merge --no-ff origin/nome-del-ramo && git push`. Dopo qualche minuto è online.
+3. Se la prova a mano va bene si approva la PR, e solo allora cambia il gioco vero.
+
+Se una modifica viene scartata si toglie da `beta` con `git revert -m 1` sulla sua unione. Se i test di `beta` falliscono, `/beta/` sparisce finché non passano, mentre il gioco vero resta online. In `beta` si uniscono solo rami di questo repository, mai codice di altri: gira sullo stesso indirizzo del gioco vero.
+
 ## Diritti
 
 Tutti i diritti riservati. Puoi giocare, incorporare il gioco nel tuo sito con l'iframe qui sopra e leggere il codice. Non puoi venderlo, né copiarlo, modificarlo o ripubblicarlo senza permesso scritto. Le condizioni complete sono in [LICENSE](LICENSE).

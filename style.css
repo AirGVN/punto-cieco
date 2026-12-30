@@ -223,6 +223,11 @@ a {
   line-height: 0.84;
   letter-spacing: -0.015em;
 }
+#title h1 small {
+  font-size: 0.3em;
+  letter-spacing: 0;
+  opacity: 0.72;
+}
 #title header p {
   font-size: clamp(16px, 1.35vw, 19px);
   font-weight: 500;
