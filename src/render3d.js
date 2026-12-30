@@ -1170,15 +1170,20 @@ class Board3D {
         if ('SRTCOBPK'.includes(c)) furniture(S, c, x, z, m);
         else if (c === '$') S.box(x + 0.2, 0, z + 0.2, 0.6, 0.42, 0.6, C.white, 0.03, C.white);
         else if (c === 'G') {
-          const v = z && (m.ch[i - W] === 'G' || m.ch[i - W] === '#') && !(x && m.ch[i - 1] === '#' && m.ch[i + 1] === '#');
-          if (v) {
-            G.box(x + 0.46, 0.04, z, 0.08, WALL - 0.06, 1, C.g1);
-            S.box(x + 0.44, 0, z, 0.12, 0.04, 1, C.ink);
-            S.box(x + 0.44, WALL - 0.03, z, 0.12, 0.03, 1, C.cap);
-          } else {
-            G.box(x, 0.04, z + 0.46, 1, WALL - 0.06, 0.08, C.g1);
-            S.box(x, 0, z + 0.44, 1, 0.04, 0.12, C.ink);
-            S.box(x, WALL - 0.03, z + 0.44, 1, 0.03, 0.12, C.cap);
+          const [n, e, s, w] = PCR.panes(m, i);
+          if (n || s) {
+            const a = z + (n ? 0 : 0.5),
+              l = (n ? 0.5 : 0) + (s ? 0.5 : 0);
+            G.box(x + 0.46, 0.04, a, 0.08, WALL - 0.06, l, C.g1);
+            S.box(x + 0.44, 0, a, 0.12, 0.04, l, C.ink);
+            S.box(x + 0.44, WALL - 0.03, a, 0.12, 0.03, l, C.cap);
+          }
+          if (e || w) {
+            const a = x + (w ? 0 : 0.5),
+              l = (w ? 0.5 : 0) + (e ? 0.5 : 0);
+            G.box(a, 0.04, z + 0.46, l, WALL - 0.06, 0.08, C.g1);
+            S.box(a, 0, z + 0.44, l, 0.04, 0.12, C.ink);
+            S.box(a, WALL - 0.03, z + 0.44, l, 0.03, 0.12, C.cap);
           }
         }
         if (c === '+' || c === 'E') {

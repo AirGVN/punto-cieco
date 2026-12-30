@@ -236,22 +236,41 @@ function wallTile(g, m, X, Y, x, y, T, h, C) {
   g.fillStyle = C.top;
   g.fillRect(x - 0.3, y - h - 0.3, T + 0.6, T + 0.6);
 }
+/* da che lati prosegue una vetrata: nord, est, sud, ovest. Muri, porte e altri vetri contano allo stesso modo */
+export function panes(m, i) {
+  const W = m.W,
+    x = i % W,
+    on = (ok, j) => ok && '#G+E'.includes(m.ch[j]);
+  let n = on(i >= W, i - W),
+    e = on(x < W - 1, i + 1),
+    s = on(i + W < m.N, i + W),
+    w = on(x > 0, i - 1);
+  // un capo libero arriva comunque al bordo della casella
+  if (!e && !w && (n || s)) n = s = true;
+  else if (!n && !s) e = w = true;
+  return [n, e, s, w];
+}
 function glassTile(g, m, X, Y, x, y, T, h, night) {
-  const v = X > 0 && m.ch[Y * m.W + X - 1] !== 'G' && m.ch[Y * m.W + X - 1] !== '#';
+  const [n, e, s, w] = panes(m, Y * m.W + X);
   g.fillStyle = night ? 'rgba(190,235,240,.16)' : 'rgba(120,170,180,.28)';
   g.strokeStyle = night ? '#9fd3da' : '#161616';
   g.lineWidth = Math.max(1, T * 0.05);
-  if (v) {
-    g.fillRect(x + T * 0.4, y - h, T * 0.2, T + h);
+  if (n || s) {
+    const a = y - h + (n ? 0 : T * 0.5),
+      b = y + (s ? T : T * 0.6);
+    g.fillRect(x + T * 0.4, a, T * 0.2, b - a);
     g.beginPath();
-    g.moveTo(x + T * 0.4, y - h);
-    g.lineTo(x + T * 0.4, y + T);
-    g.moveTo(x + T * 0.6, y - h);
-    g.lineTo(x + T * 0.6, y + T);
+    g.moveTo(x + T * 0.4, a);
+    g.lineTo(x + T * 0.4, b);
+    g.moveTo(x + T * 0.6, a);
+    g.lineTo(x + T * 0.6, b);
     g.stroke();
-  } else {
-    g.fillRect(x, y + T * 0.6 - h, T, h);
-    g.strokeRect(x, y + T * 0.6 - h, T, h);
+  }
+  if (e || w) {
+    const a = x + (w ? 0 : T * 0.5),
+      b = x + (e ? T : T * 0.5);
+    g.fillRect(a, y + T * 0.6 - h, b - a, h);
+    g.strokeRect(a, y + T * 0.6 - h, b - a, h);
   }
 }
 const LOOT = {
