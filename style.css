@@ -780,6 +780,27 @@ body.playing {
 #cv:focus:not(:focus-visible) {
   outline: 0;
 }
+/* levetta: centro nel punto toccato, la sposta raid.js */
+#stick {
+  position: absolute;
+  left: -56px;
+  top: -56px;
+  width: 112px;
+  height: 112px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.55);
+  background: rgba(10, 32, 39, 0.35);
+  pointer-events: none;
+}
+#stick i {
+  position: absolute;
+  left: 32px;
+  top: 32px;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: #fff;
+}
 #bar {
   position: absolute;
   left: 0;
@@ -1352,6 +1373,9 @@ dialog h2 {
     min-height: max(56px, var(--sh, 56px));
     border-radius: 18px;
     font-size: 16px;
+  }
+  .walk #side {
+    display: none;
   }
   .mini #side.open ~ #say {
     display: none;

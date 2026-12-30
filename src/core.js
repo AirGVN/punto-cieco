@@ -121,10 +121,12 @@ export function prepare(code, make) {
 
 /* ---------- spazio libero attorno ai pannelli ---------- */
 /* in verticale lo spazio è poco: il monitor ha un posto suo in alto e la scheda si riduce al titolo */
-export function room(monitor, mini = false) {
+/* walk: si cammina col dito, la scheda lascia il posto al pollice */
+export function room(monitor, mini = false, walk = false) {
   const c = $('game').classList;
   c.toggle('mon', !!(monitor && board.gl && settings.feed));
   c.toggle('mini', mini);
+  c.toggle('walk', walk);
   fit();
 }
 export function fit() {
@@ -139,7 +141,12 @@ export function fit() {
   $('game').style.setProperty('--sh', (vis ? side.offsetHeight : 0) + 'px');
   if (!w || !h) return;
   const p = small.matches
-      ? [$('game').classList.contains('mon') ? 170 : 128, 14, th + 24 + (vis ? side.offsetHeight + 8 : 0), 14]
+      ? [
+          $('game').classList.contains('mon') ? 170 : 128,
+          14,
+          th + 24 + ($('game').classList.contains('walk') ? 90 : vis ? side.offsetHeight + 8 : 0),
+          14
+        ]
       : [78, vis ? side.offsetWidth + 56 : 40, th + 44, board.gl ? 92 : 40],
     k = [w, h, p].join();
   if (k === board.fk && board.key === board.m) return;
@@ -344,7 +351,7 @@ cv.addEventListener('pointermove', e => {
   }
   if (!drag.moved && Math.hypot(p[0] - drag.from[0], p[1] - drag.from[1]) < 6) return;
   drag.moved = true;
-  if (drag.kind === 'scene') s.move && s.move(board.cell(...p), board.pos(...p));
+  if (drag.kind === 'scene') s.move && s.move(board.cell(...p), board.pos(...p), p);
   else {
     const dx = p[0] - drag.last[0],
       dy = p[1] - drag.last[1];
