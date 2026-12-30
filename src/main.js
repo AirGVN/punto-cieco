@@ -242,6 +242,10 @@ $('back').onclick = () => {
 
 $('foot').innerHTML =
   `<span>Un gioco di <a href="https://github.com/AirGVN" target="_blank" rel="noopener noreferrer">AirGVN</a></span><a href="https://github.com/${esc(window.PC_CONFIG.repo)}" target="_blank" rel="noopener noreferrer">Codice su GitHub</a><a href="#crediti">Crediti</a><a href="#registro">Registro</a><a href="#impostazioni">Impostazioni</a>`;
+if (window.PC_CONFIG.beta) {
+  $('title').querySelector('h1').insertAdjacentHTML('beforeend', ' <small>beta</small>');
+  $('foot').insertAdjacentHTML('afterbegin', `<span>Versione di prova ${esc(window.PC_CONFIG.beta)}</span>`);
+}
 document.fonts.ready.then(fitHero);
 addEventListener('pointerdown', () => audio.init(), { once: true });
 if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) window.PC_TEST = { state, board, save, PC, R, levels, red };

@@ -3,12 +3,14 @@ const cfg = window.PC_CONFIG || {},
   api = (cfg.api || '').replace(/\/$/, ''),
   base = api ? api + '/api/board' : `https://raw.githubusercontent.com/${cfg.repo}/${cfg.branch}`;
 export const site = cfg.site,
+  beta = !!cfg.beta,
   repo = `https://github.com/${cfg.repo}`,
   mode = api ? 'api' : 'github';
 
+const NAME_KEY = cfg.beta ? 'punto-cieco-beta:nome' : 'punto-cieco:nome';
 let player = {};
 try {
-  player = JSON.parse(localStorage.getItem('punto-cieco:nome') || '{}') || {};
+  player = JSON.parse(localStorage.getItem(NAME_KEY) || '{}') || {};
 } catch (e) {
   /* nessun nome salvato */
 }
@@ -50,7 +52,7 @@ export async function send(payload, name) {
   player.name = name;
   if (!player.key) player.key = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(18))));
   try {
-    localStorage.setItem('punto-cieco:nome', JSON.stringify(player));
+    localStorage.setItem(NAME_KEY, JSON.stringify(player));
   } catch (e) {
     /* il nome resta valido per questa visita */
   }

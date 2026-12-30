@@ -18,6 +18,10 @@ export async function fillRank(ol, board, id, empty) {
         : `<li class="note">${esc(empty)}</li>`;
 }
 export function submit(payload, label) {
+  if (scores.beta)
+    return dialog(
+      `<h3>${esc(label)}</h3><p>Questa è la versione di prova: da qui i punteggi non si inviano. La classifica resta quella del gioco vero.</p><div class="row"><button class="btn k" data-close>Va bene</button></div>`
+    );
   if (scores.mode === 'api') {
     dialog(
       `<h3>${esc(label)}</h3><p>Il server rigioca la tua soluzione da zero e la mette in classifica se regge.</p><p><label for="nm">Il tuo nome</label><input class="field" id="nm" maxlength="16" autocomplete="nickname" value="${esc(scores.myName())}"></p><p id="sr" role="status"></p><div class="row"><button class="btn k" id="ok">Invia</button><button class="btn" data-close>Chiudi</button></div>`
