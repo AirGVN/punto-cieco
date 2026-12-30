@@ -680,6 +680,26 @@ function conePoly(m, d, phase, recess) {
   return pts;
 }
 
+/* strada verso il punto toccato: puntini e un cerchio dove si arriva */
+export function drawWay(g, way, proj, T) {
+  const p = way.map(q => proj(...q)),
+    e = p[p.length - 1],
+    r = Math.max(5, T * 0.24);
+  g.save();
+  g.lineCap = g.lineJoin = 'round';
+  g.strokeStyle = '#fff';
+  g.lineWidth = Math.max(2.5, T * 0.09);
+  g.setLineDash([0.1, Math.max(7, T * 0.28)]);
+  g.beginPath();
+  for (const q of [...p].reverse()) g.lineTo(q[0], q[1]);
+  g.stroke();
+  g.setLineDash([]);
+  g.lineWidth = 2;
+  g.beginPath();
+  g.arc(e[0], e[1], r, 0, 7);
+  g.stroke();
+  g.restore();
+}
 class Board {
   constructor(cv) {
     this.cv = cv;
@@ -1109,6 +1129,7 @@ class Board {
         g.stroke();
         g.globalAlpha = 1;
       }
+    if (st.way) drawWay(g, st.way, (x, y) => [x * T, y * T], T);
     if (st.eye) {
       const x = st.eye.x * T,
         y = st.eye.y * T - T * 1.25;
