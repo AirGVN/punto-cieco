@@ -2069,6 +2069,7 @@ class Board3D {
       g.lineWidth = 2.5;
       g.stroke();
     }
+    if (st.way) PCR.drawWay(g, st.way, (x, y) => this.proj(x, 0.03, y), T);
     if (st.eye) {
       const p = this.proj(st.eye.x, 1.05, st.eye.y),
         f = Math.max(20, T * 0.8) * (1 + 0.06 * Math.sin(t * 14));

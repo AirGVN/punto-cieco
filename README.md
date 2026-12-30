@@ -88,6 +88,7 @@ npm test      # regole, verifica, contenuti, codici
 | `src/content.js`, `src/lessons.js` | Incarichi, infiltrazioni, lezioni |
 | `src/render3d.js` | Il plastico in WebGL2, senza librerie. `render2d.js` è la riserva senza WebGL2 |
 | `src/core.js` | Tavolo di gioco: vista, puntatore, monitor. Le scene sono `plan`, `night`, `raid`, `yard` |
+| `src/walk.js` | Comandi delle infiltrazioni: collisioni, strada verso il punto toccato, levetta |
 | `src/main.js`, `src/pages.js` | Menu, pagine, indirizzi |
 | `tools/`, `server/` | Verifica delle issue, test, server facoltativo |
 

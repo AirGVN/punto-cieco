@@ -8,6 +8,7 @@ import * as R from '../src/rules.js';
 import * as D from '../src/content.js';
 import { decodeDare, decodeMap, encodeDare, encodeMap } from '../src/share.js';
 import { run } from './score.js';
+import * as W from '../src/walk.js';
 
 const NOW = new Date('2026-12-29T15:00:00Z'),
   DAY = '2026-12-29',
@@ -188,4 +189,56 @@ test('barriere e tappeti: angoli e pose impossibili respinti', () => {
   const c = good[0].c;
   bad(() => R.verify(pay([{ k: 'beam', c, a: 45 }]), NOW), /orientamento/);
   bad(() => R.verify(pay([{ k: 'mat', c, a: 90 }]), NOW), /orientamento/);
+});
+test('infiltrati: ogni casella toccata si raggiunge senza urtare muri', () => {
+  for (const l of D.red) {
+    const m = PC.parse(D.levels.find(x => x.id === l.id).map),
+      shun = new Set(l.devs.flatMap(([k, c, a, o]) => PC.trips(m, { k, c, a, o }))),
+      [ex, ey] = [(m.entries[0] % m.W) + 0.5, ((m.entries[0] / m.W) | 0) + 0.5];
+    for (let c = 0; c < m.N; c++) {
+      if (m.solid[c]) continue;
+      const to = [(c % m.W) + 0.5, ((c / m.W) | 0) + 0.5],
+        way = W.route(m, [ex, ey], to, shun);
+      if (!way) continue;
+      assert.deepEqual(way[way.length - 1], to, `${l.id} ${c}`);
+      let a = [ex, ey];
+      for (const b of way) {
+        const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.05) || 1;
+        for (let i = 0; i <= n; i++) assert.ok(W.free(m, a[0] + ((b[0] - a[0]) * i) / n, a[1] + ((b[1] - a[1]) * i) / n), `${l.id} ${c}`);
+        a = b;
+      }
+    }
+    // toccare la teca porta dove si prende il bottino
+    for (const q of m.loots) {
+      const [x, y] = W.route(m, [ex, ey], [(q % m.W) + 0.5, ((q / m.W) | 0) + 0.5], shun).at(-1);
+      assert.ok(m.goal[(y | 0) * m.W + (x | 0)], l.id);
+    }
+  }
+});
+test('infiltrati: la strada automatica gira attorno a un tappeto, se può', () => {
+  const m = PC.parse(['#######', '#.....#', 'E.....#', '#.....#', '#######']),
+    hit = (way, c) => {
+      let a = [1.5, 2.5];
+      for (const b of way) {
+        for (let i = 0; i <= 50; i++)
+          if (Math.floor(a[1] + ((b[1] - a[1]) * i) / 50) * 7 + Math.floor(a[0] + ((b[0] - a[0]) * i) / 50) === c) return true;
+        a = b;
+      }
+      return false;
+    };
+  assert.ok(hit(W.route(m, [1.5, 2.5], [5.5, 2.5]), 17));
+  assert.ok(!hit(W.route(m, [1.5, 2.5], [5.5, 2.5], new Set([17])), 17));
+  assert.ok(hit(W.route(m, [1.5, 2.5], [3.5, 2.5], new Set([17])), 17), 'se lo tocchi apposta ci vai');
+  assert.equal(W.route(m, [1.5, 2.5], [30, 30]), null);
+});
+test('levetta: segue il dito che scappa e raddrizza le direzioni quasi dritte', () => {
+  const s = new W.Stick([100, 100]).to([104, 100]);
+  assert.ok(!s.on);
+  s.to([300, 100]);
+  assert.ok(s.on && Math.abs(s.o[0] - 260) < 1e-6);
+  s.to([240, 100]);
+  assert.ok(s.v[0] < 0, 'inverte subito');
+  assert.deepEqual(W.lane(10, 1), [1, 0]);
+  assert.deepEqual(W.lane(-1, -10), [0, -1]);
+  assert.deepEqual(W.lane(5, 4), [5, 4]);
 });

@@ -5,6 +5,7 @@ import { save, persist } from './store.js';
 import { $, buzz, calm, copy, esc, pips, say, sfx } from './ui.js';
 import {
   CAT_PACE,
+  board,
   dark,
   feedFrame,
   feedRect,
@@ -26,22 +27,27 @@ import { award } from './badges.js';
 import { openRaid, tell } from './flow.js';
 import { site } from './scores.js';
 import { Plan } from './plan.js';
+import { Stick, free, lane, route } from './walk.js';
 
 const { KIND, STEP } = PC,
   DIR = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1], a: [-1, 0], d: [1, 0], w: [0, -1], s: [0, 1] },
-  R = 0.27,
   SPEED = 1.15; // caselle per passo: lei taglia in diagonale senza rallentare, qui un piccolo aiuto pareggia
+
+const finger = matchMedia('(pointer:coarse)'),
+  HOLD = 300; // millisecondi: più a lungo di così il mouse sta guidando, non cliccando
 
 export class Raid {
   constructor(L, devs, cut = -1) {
     Object.assign(this, { L, devs, cut, act: devs.filter((_, i) => i !== cut) });
     this.opt = PC.burgle(L.m, this.act);
     this.trip = this.act.map(d => new Set(PC.trips(L.m, d)));
+    this.shun = new Set(this.trip.flatMap(s => [...s]));
     this.keys = new Set();
     this.dark = calm() ? 1 : 0;
     this.reset();
   }
   reset() {
+    this.drop();
     Object.assign(this, {
       mode: 'pick',
       e: 0,
@@ -59,7 +65,8 @@ export class Raid {
       hearts: [],
       cell: -1,
       trail: null,
-      to: null,
+      way: null,
+      touch: null,
       hot: 0,
       cam: -1,
       camT: 9
@@ -73,7 +80,7 @@ export class Raid {
     $('cash').innerHTML = '';
     this.start();
     panel(
-      `<h3>${L.back ? 'Il tuo impianto, visto da lei' : esc(L.title)}</h3><p>${L.back ? 'Hai montato tu ogni pezzo. Adesso prova ad aggirarlo.' : esc(L.brief)}</p><button id="more">Dettagli</button><div class="rest"><ul><li>Frecce o WASD, oppure tieni premuto sulla pianta: vai verso il dito.</li><li>Prendi il bottino e torna a un ingresso qualsiasi. A 100% sei preso.</li><li>${opt.e < 100 ? `Lei ci riesce con ${Math.round(opt.e)}%.` : 'Secondo i calcoli di lei, qui non si passa.'}</li>${L.loop.length ? '<li>C’è un gatto. Barra spaziatrice, o un tocco quando sei vicino, per accarezzarlo.</li>' : ''}</ul></div>`,
+      `<h3>${L.back ? 'Il tuo impianto, visto da lei' : esc(L.title)}</h3><p>${L.back ? 'Hai montato tu ogni pezzo. Adesso prova ad aggirarlo.' : esc(L.brief)}</p><button id="more">Dettagli</button><div class="rest"><ul>${finger.matches ? '<li>Trascina il dito dove vuoi: compare una levetta. Oppure tocca un punto e ci vai da solo.</li>' : '<li>Frecce o WASD, oppure clicca un punto: ci vai da solo. Tenendo premuto segui il puntatore.</li>'}<li>La strada automatica gira al largo di tappeti e barriere, se può. Dalle telecamere devi guardarti tu.</li><li>Prendi il bottino e torna a un ingresso qualsiasi. A 100% sei preso.</li><li>${opt.e < 100 ? `Lei ci riesce con ${Math.round(opt.e)}%.` : 'Secondo i calcoli di lei, qui non si passa.'}</li>${L.loop.length ? '<li>C’è un gatto. Barra spaziatrice, o un tocco quando sei vicino, per accarezzarlo.</li>' : ''}</ul></div>`,
       'brief'
     );
     this.trayButtons();
@@ -93,6 +100,7 @@ export class Raid {
     this.enter();
   }
   leave() {
+    this.drop();
     say('');
     feedRect(-1);
   }
@@ -100,11 +108,12 @@ export class Raid {
   go(c) {
     const W = this.L.m.W;
     this.mode = 'run';
-    room(true, true);
+    room(true, true, true);
     this.x = (c % W) + 0.5;
     this.y = ((c / W) | 0) + 0.5;
     this.cell = -1;
-    say('');
+    this.way = null;
+    say(finger.matches ? 'Trascina il dito per muoverti, o tocca dove vuoi andare.' : '', 4200);
     sfx('step');
     $('cv').focus({ preventScroll: true });
   }
@@ -123,7 +132,8 @@ export class Raid {
     for (let i = 0; i < 5; i++) this.hearts.push({ x: c.x, y: c.y - 0.5, a: -i * 0.22, s: i * 2 });
   }
 
-  press(c, p) {
+  press(c, p, e, at) {
+    const mouse = e.pointerType === 'mouse';
     if (this.mode === 'pick') {
       const W = this.L.m.W;
       let best = -1,
@@ -137,26 +147,72 @@ export class Raid {
       }
       if (best < 0) return false;
       this.go(best);
+      // lo stesso dito che sceglie l'ingresso può già trascinare
+      this.touch = { at, mouse, t: 0 };
       return true;
     }
     if (this.mode !== 'run') return false;
-    this.to = p;
+    this.touch = { at, mouse, p, t: performance.now() };
     const k = walkCat(this.L, this.catT, this);
-    if (k && Math.hypot(k.x - p[0], k.y - p[1]) < 0.8 && Math.hypot(k.x - this.x, k.y - this.y) < 1.7) this.stroke();
+    if (k && Math.hypot(k.x - p[0], k.y - p[1]) < 0.8 && Math.hypot(k.x - this.x, k.y - this.y) < 1.7) {
+      this.touch.p = null;
+      this.stroke();
+    } else if (mouse) this.head(p);
     return true;
   }
-  move(c, p) {
-    if (this.to) this.to = p;
+  /* la teca è alta: chi la tocca tocca il vetro, che sullo schermo sta sopra la casella dietro */
+  aim(p, at) {
+    if (!board.gl) return p;
+    const { W, loots } = this.L.m;
+    for (const l of loots) {
+      const x = (l % W) + 0.5,
+        y = ((l / W) | 0) + 0.5,
+        q = board.proj(x, 0.6, y);
+      if (Math.hypot(q[0] - at[0], q[1] - at[1]) < Math.max(14, board.T * 0.7)) return [x, y];
+    }
+    return p;
+  }
+  /* si incammina verso un punto della pianta */
+  head(p) {
+    this.way = route(this.L.m, [this.x, this.y], p, this.shun);
+  }
+  drop() {
+    this.touch = null;
+    $('stick').hidden = true;
+  }
+  move(c, p, at) {
+    const f = this.touch;
+    if (!f || this.mode !== 'run') return;
+    if (f.mouse) return this.head(p);
+    if (!f.stick) {
+      f.stick = new Stick(f.at);
+      say('');
+    }
+    const s = f.stick.to(at),
+      el = $('stick');
+    if (s.on) {
+      this.way = null;
+      f.p = null; // ha guidato: alzando il dito ci si ferma e basta
+    }
+    el.hidden = false;
+    el.style.transform = `translate(${s.o[0]}px,${s.o[1]}px)`;
+    el.firstElementChild.style.transform = `translate(${s.v[0]}px,${s.v[1]}px)`;
   }
   release() {
-    this.to = null;
+    const f = this.touch;
+    this.drop();
+    if (!f || this.mode !== 'run') return;
+    if (f.mouse) {
+      if (performance.now() - f.t > HOLD) this.way = null;
+    } else if (f.p) this.head(this.aim(f.p, f.at));
   }
   cancel() {
-    this.to = null;
+    this.drop();
   }
   blur() {
     this.keys.clear();
-    this.to = null;
+    this.way = null;
+    this.drop();
   }
   key(k, e) {
     if (e.ctrlKey || e.metaKey || e.altKey) return false;
@@ -176,14 +232,27 @@ export class Raid {
   }
 
   free(x, y) {
-    const m = this.L.m;
-    for (const a of [-R, R])
-      for (const b of [-R, R]) {
-        const X = Math.floor(x + a),
-          Y = Math.floor(y + b);
-        if (X < 0 || Y < 0 || X >= m.W || Y >= m.H || m.solid[Y * m.W + X]) return false;
-      }
-    return true;
+    return free(this.L.m, x, y);
+  }
+  /* una tappa alla volta: le tappe sono già scelte in modo che la linea dritta sia libera */
+  follow(dt) {
+    this.moving = this.pet <= 0;
+    if (!this.moving) return;
+    let v = (dt / STEP) * SPEED;
+    while (v > 0 && this.way.length) {
+      const [x, y] = this.way[0],
+        dx = x - this.x,
+        dy = y - this.y,
+        q = Math.hypot(dx, dy),
+        k = q > v ? v / q : 1;
+      this.x += dx * k;
+      this.y += dy * k;
+      if (Math.abs(dx) > 0.01) this.face = dx > 0 ? 1 : -1;
+      if (k === 1) this.way.shift();
+      v -= q;
+    }
+    if (!this.way.length) this.way = null;
+    this.walk += dt * 3.2;
   }
   walkOn(dt) {
     let dx = 0,
@@ -192,16 +261,12 @@ export class Raid {
       dx += DIR[k][0];
       dy += DIR[k][1];
     }
-    if (dx || dy) [dx, dy] = toMap(dx, dy);
-    else if (this.to) {
-      const vx = this.to[0] - this.x,
-        vy = this.to[1] - this.y,
-        q = Math.hypot(vx, vy);
-      if (q > 0.18) {
-        dx = vx / q;
-        dy = vy / q;
-      }
-    }
+    const s = this.touch && this.touch.stick;
+    if (dx || dy) {
+      this.way = null;
+      [dx, dy] = toMap(dx, dy);
+    } else if (s && s.on) [dx, dy] = lane(...toMap(...s.v));
+    else if (this.way) return this.follow(dt);
     if (this.pet > 0) dx = dy = 0;
     const q = Math.hypot(dx, dy);
     this.moving = q > 0;
@@ -218,12 +283,18 @@ export class Raid {
       this.y = ny;
       ok = ok || Math.abs(dy) > 0.05;
     }
-    if (!ok) {
+    // davanti è chiuso ma la casella dopo è aperta: è uno stipite, non un muro
+    const side = Math.abs(dx) > Math.abs(dy),
+      ax = Math.floor(this.x) + (side ? Math.sign(dx) : 0),
+      ay = Math.floor(this.y) + (side ? 0 : Math.sign(dy)),
+      m = this.L.m,
+      jamb = (side ? this.x !== nx : this.y !== ny) && ax >= 0 && ay >= 0 && ax < m.W && ay < m.H && !m.solid[ay * m.W + ax];
+    if (!ok || jamb) {
       // contro uno stipite: scivola verso il centro della casella, così le porte si imboccano al volo
       const cx = Math.floor(this.x) + 0.5,
         cy = Math.floor(this.y) + 0.5,
         s = Math.min(v, 0.06);
-      if (Math.abs(dx) > Math.abs(dy)) {
+      if (side) {
         const t = this.y + Math.sign(cy - this.y) * Math.min(s, Math.abs(cy - this.y));
         if (this.free(this.x, t)) this.y = t;
       } else {
@@ -298,6 +369,8 @@ export class Raid {
       o = Math.round(opt.e),
       e = Math.round(this.e);
     this.mode = 'done';
+    this.way = null;
+    this.drop();
     room(false);
     this.moving = false;
     this.trail = trailOf(L.m, opt.steps);
@@ -376,6 +449,7 @@ export class Raid {
     if (demo) st.thief = thiefAt(this.L.m, this.opt.steps, this.tau, this);
     else if (this.mode !== 'pick') {
       st.thief = { x: this.x, y: this.y, face: this.face, walk: this.walk, still: !this.moving, bag: this.bag };
+      if (this.way) st.way = [[this.x, this.y], ...this.way];
       if (this.hot > 0) st.eye = st.thief;
     }
     if (this.mode === 'done') {
