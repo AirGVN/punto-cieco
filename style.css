@@ -50,6 +50,7 @@
 }
 html,
 body {
+  color-scheme: light;
   height: 100%;
 }
 body {
@@ -1240,6 +1241,8 @@ dialog .btn {
   background: var(--k);
 }
 dialog {
+  background: #fff; /* esplicito: con il tema scuro il browser lo farebbe nero */
+  color-scheme: light;
   border: 0;
   border-radius: 22px;
   padding: 28px;
@@ -1632,4 +1635,8 @@ dialog h2 {
   #ttl > span {
     padding-inline: 11px;
   }
+}
+/* le pagine scure vogliono i controlli di sistema scuri */
+#page.dark {
+  color-scheme: dark;
 }
